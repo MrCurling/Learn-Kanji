@@ -1,29 +1,30 @@
 <!DOCTYPE html>
 <html lang="tr" class="dark">
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0f172a">
-<link rel="apple-touch-icon" href="icon.svg">
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js');
-    });
-  }
-</script>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#090d16" />
+  <title>Kanji & Fiil Kartları — JLPT N5 & N4</title>
+  
+  <!-- PWA & Offline Compatibility -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="apple-touch-icon" href="icon.svg">
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Kanji & Fiil Kartları — Kişisel Çalışma Aracı</title>
-  
-  <!-- Google Fonts: Inter & Noto Sans JP -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        try {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        } catch (err) {
+          console.warn('SW kaydı atlandı:', err);
+        }
+      });
+    }
+  </script>
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -32,13 +33,13 @@
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            jp: ['"Noto Sans JP"', 'sans-serif'],
+            sans: ['system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+            jp: ['"Noto Sans JP"', '"Hiragino Kaku Gothic ProN"', '"Yu Gothic"', 'Meiryo', 'sans-serif'],
           },
           colors: {
-            oled: '#090d16',
-            carddark: '#111827',
-            surface: '#1a2234',
+            slatebg: '#0f172a',
+            slatecard: '#1e293b',
+            slatesurface: '#273549',
           }
         }
       }
@@ -52,7 +53,7 @@
     }
     .transform-style-3d {
       transform-style: preserve-3d;
-      transition: transform 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+      transition: transform 0.45s cubic-bezier(0.23, 1, 0.32, 1);
     }
     .backface-hidden {
       -webkit-backface-visibility: hidden;
@@ -62,7 +63,7 @@
       transform: rotateY(180deg);
     }
 
-    /* Hide scrollbars for horizontal category pills while keeping scroll functionality */
+    /* Hide horizontal scrollbar while keeping scroll */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -71,7 +72,7 @@
       scrollbar-width: none;
     }
 
-    /* Custom subtle scrollbars */
+    /* Subtle scrollbars */
     ::-webkit-scrollbar {
       width: 5px;
       height: 5px;
@@ -84,769 +85,1047 @@
       border-radius: 9999px;
     }
 
-    /* Prevent accidental text selection on touch swipe / double tap */
+    /* Touch Swipe Ergonomics */
     .no-select {
       user-select: none;
       -webkit-user-select: none;
       touch-action: pan-y;
     }
 
-    /* Subtle slide feedback for swipe */
     @keyframes swipeLeftAnim {
       0% { transform: translateX(0); opacity: 1; }
-      40% { transform: translateX(-18px); opacity: 0.7; }
+      40% { transform: translateX(-20px); opacity: 0.7; }
       100% { transform: translateX(0); opacity: 1; }
     }
     @keyframes swipeRightAnim {
       0% { transform: translateX(0); opacity: 1; }
-      40% { transform: translateX(18px); opacity: 0.7; }
+      40% { transform: translateX(20px); opacity: 0.7; }
       100% { transform: translateX(0); opacity: 1; }
     }
-    .animate-swipe-left { animation: swipeLeftAnim 0.25s ease-out; }
-    .animate-swipe-right { animation: swipeRightAnim 0.25s ease-out; }
+    .animate-swipe-left { animation: swipeLeftAnim 0.22s ease-out; }
+    .animate-swipe-right { animation: swipeRightAnim 0.22s ease-out; }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-900 dark:bg-oled dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 antialiased">
+<body class="bg-slate-100 text-slate-900 dark:bg-slatebg dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 antialiased">
 
   <!-- Toast Notification Container -->
-  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:top-auto sm:bottom-6 sm:right-6 z-50 flex flex-col gap-2 pointer-events-none w-[90%] max-w-sm"></div>
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:top-auto sm:bottom-6 sm:right-6 z-50 flex flex-col gap-2 pointer-events-none w-[92%] max-w-sm"></div>
 
   <!-- ===================================================================== -->
-  <!-- STICKY NAVIGATION HEADER                                              -->
+  <!-- TOP NAVIGATION BAR (4 MAIN VIEWS)                                     -->
   <!-- ===================================================================== -->
-  <header class="border-b border-slate-200 dark:border-slate-800/80 bg-white/90 dark:bg-oled/90 backdrop-blur-md sticky top-0 z-30">
-    <div class="max-w-4xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
-      <!-- Brand -->
-      <div class="flex items-center gap-2.5 shrink-0">
-        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-jp font-bold text-base sm:text-lg shadow-sm shadow-indigo-500/30">
-          漢
+  <header class="border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slatebg/95 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      
+      <!-- Brand & Theme Toggle -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-jp font-bold text-base shadow-sm shadow-indigo-500/30">
+            漢
+          </div>
+          <div>
+            <h1 class="font-bold text-sm sm:text-base tracking-tight leading-none">Kanji & Fiil</h1>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">JLPT N5 & N4 Çalışma Aracı</p>
+          </div>
         </div>
-        <div>
-          <h1 class="font-bold text-sm sm:text-base tracking-tight leading-none">Kanji & Fiil</h1>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 hidden sm:block">Kişisel Çalışma Destesi</p>
-        </div>
-      </div>
 
-      <!-- Mode Switcher (Çalışma vs Yönetim) -->
-      <div class="flex items-center bg-slate-100 dark:bg-carddark p-1 rounded-xl border border-slate-200/70 dark:border-slate-800">
-        <button id="nav-study-btn" onclick="switchView('study')" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-indigo-600 text-white shadow-sm">
-          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-          <span>Çalışma</span>
-        </button>
-
-        <button id="nav-admin-btn" onclick="switchView('admin')" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
-          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
-          <span>Yönetim</span>
+        <button onclick="toggleTheme()" class="sm:hidden p-2 rounded-xl bg-slate-100 dark:bg-slatecard border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300" title="Tema Değiştir">
+          <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
         </button>
       </div>
 
-      <!-- Theme Toggle -->
-      <button onclick="toggleTheme()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-carddark dark:hover:bg-surface border border-slate-200/70 dark:border-slate-800 text-slate-600 dark:text-slate-300 transition shrink-0" title="Tema Değiştir">
-        <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-        <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
-      </button>
+      <!-- 4 Main Navigation Tabs -->
+      <div class="flex items-center gap-1.5">
+        <nav class="flex-1 sm:flex-initial grid grid-cols-4 sm:flex items-center bg-slate-100 dark:bg-slatecard p-1 rounded-xl border border-slate-200/80 dark:border-slate-800 gap-1">
+          <button id="nav-study" onclick="switchView('study')" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-center bg-indigo-600 text-white shadow-sm">
+            Çalış
+          </button>
+          <button id="nav-random" onclick="switchView('random')" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+            Rastgele Akış
+          </button>
+          <button id="nav-dict" onclick="switchView('dict')" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+            Liste & Arama
+          </button>
+          <button id="nav-admin" onclick="switchView('admin')" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+            Yönetim
+          </button>
+        </nav>
+
+        <button onclick="toggleTheme()" class="hidden sm:flex p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slatecard dark:hover:bg-slatesurface border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 transition shrink-0" title="Tema Değiştir">
+          <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+      </div>
     </div>
   </header>
 
   <!-- ===================================================================== -->
-  <!-- VIEW 1: STUDY WORKSPACE (ÇALIŞMA MODU)                                -->
+  <!-- VIEW 1: ÇALIŞ (STANDARD DECK STUDY WORKSPACE)                         -->
   <!-- ===================================================================== -->
-  <main id="study-view" class="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col justify-between gap-4">
+  <main id="view-study" class="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-6 py-4 flex flex-col justify-between gap-3.5">
     
-    <!-- Top Filter Bar (Categories + Status + Shuffle) -->
-    <section class="space-y-2.5">
-      <!-- Horizontal Scrollable Category Pills -->
-      <div class="flex items-center gap-2">
-        <div id="category-pills" class="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+    <!-- Filter Controls -->
+    <section class="space-y-2">
+      <!-- Row 1: JLPT Level + Order Toggle -->
+      <div class="flex items-center justify-between gap-2">
+        <div id="study-level-pills" class="flex items-center gap-1.5">
           <!-- Populated dynamically -->
         </div>
-        <button onclick="shuffleDeck()" class="shrink-0 p-2 rounded-xl bg-white dark:bg-carddark border border-slate-200 dark:border-slate-800 hover:border-indigo-500 text-slate-600 dark:text-slate-300 transition shadow-sm" title="Desteyi Karıştır">
-          <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+
+        <button id="study-order-btn" onclick="toggleStudyRandomOrder()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 flex items-center gap-1.5 transition shadow-sm">
+          <svg class="w-3.5 h-3.5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          <span id="study-order-label">Sıralı</span>
         </button>
       </div>
 
-      <!-- Status Filter & Compact Progress Bar -->
-      <div class="bg-white dark:bg-carddark border border-slate-200/80 dark:border-slate-800/90 rounded-2xl p-2.5 sm:p-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <!-- Status Pills -->
-        <div id="status-pills" class="flex items-center gap-1">
+      <!-- Row 2: Horizontal Category Pills -->
+      <div id="study-category-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Row 3: Status Filter & Progress Bar -->
+      <div class="bg-white dark:bg-slatecard border border-slate-200/80 dark:border-slate-800 rounded-2xl p-2.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div id="study-status-pills" class="flex items-center gap-1">
           <!-- Populated dynamically -->
         </div>
 
-        <!-- Counter & Progress -->
-        <div class="flex items-center gap-3 flex-1 sm:max-w-xs">
+        <div class="flex items-center gap-2.5 flex-1 sm:max-w-xs">
           <div class="flex-1 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
-            <div id="progress-mastered" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
-            <div id="progress-review" class="bg-amber-500 h-full transition-all duration-300" style="width: 0%"></div>
+            <div id="study-prog-learned" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
+            <div id="study-prog-review" class="bg-amber-500 h-full transition-all duration-300" style="width: 0%"></div>
           </div>
-          <span id="stats-counter" class="text-xs font-mono font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+          <span id="study-counter" class="text-xs font-mono font-semibold text-slate-600 dark:text-slate-300 shrink-0">
             0 / 0
           </span>
         </div>
       </div>
     </section>
 
-    <!-- Flashcard Arena (Touch Swipe Enabled) -->
+    <!-- Study Flashcard Arena -->
     <section class="flex-1 flex flex-col items-center justify-center my-auto">
-      
-      <!-- Empty Filter State -->
-      <div id="empty-state" class="hidden w-full max-w-lg bg-white dark:bg-carddark border border-slate-200 dark:border-slate-800 rounded-3xl p-8 sm:p-10 text-center shadow-sm">
-        <div class="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-surface text-slate-400 flex items-center justify-center mx-auto mb-4 text-2xl font-jp">
-          空
-        </div>
-        <h3 class="text-base sm:text-lg font-bold mb-1">Bu filtrede kart bulunamadı</h3>
-        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-5">Farklı bir kategori/durum seçebilir veya Yönetim sekmesinden yeni kart ekleyebilirsin.</p>
-        <div class="flex items-center justify-center gap-2">
-          <button onclick="resetFilters()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-surface text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-medium transition">
-            Filtreleri Sıfırla
-          </button>
-          <button onclick="switchView('admin')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-medium transition">
-            + Kart Ekle
-          </button>
-        </div>
+      <div id="study-empty" class="hidden w-full max-w-lg bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 rounded-3xl p-8 text-center shadow-sm">
+        <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slatesurface text-slate-400 flex items-center justify-center mx-auto mb-3 text-xl font-jp">空</div>
+        <h3 class="text-base font-bold mb-1">Bu filtrede kart bulunamadı</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Farklı bir seviye, kategori veya durum seçebilirsin.</p>
+        <button onclick="resetStudyFilters()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Filtreleri Sıfırla</button>
       </div>
 
-      <!-- 3D Flip Card Wrapper -->
-      <div id="card-wrapper" class="w-full max-w-lg perspective-1000">
-        <div id="flashcard" onclick="flipCard()" class="relative w-full h-[395px] sm:h-[430px] cursor-pointer transform-style-3d no-select">
-          
-          <!-- =============================================================== -->
-          <!-- FRONT FACE (KANJI OR VERB DICTIONARY FORM)                      -->
-          <!-- =============================================================== -->
-          <div class="absolute inset-0 w-full h-full backface-hidden bg-white dark:bg-carddark border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl shadow-slate-200/50 dark:shadow-black/50 p-5 sm:p-7 flex flex-col justify-between">
-            
-            <!-- Top Badges: Category + Verb Group (if verb) + Study Status -->
+      <div id="study-card-wrapper" class="w-full max-w-lg perspective-1000">
+        <div id="study-flashcard" onclick="flipCard('study')" class="relative w-full h-[400px] sm:h-[430px] cursor-pointer transform-style-3d no-select">
+          <!-- FRONT FACE -->
+          <div class="absolute inset-0 w-full h-full backface-hidden bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl shadow-slate-200/40 dark:shadow-black/50 p-5 sm:p-7 flex flex-col justify-between">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span id="front-category" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-500/20">
-                  Kanji (N5-N4)
-                </span>
-                <span id="front-verb-group" class="hidden px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-purple-50 text-purple-600 dark:bg-purple-500/15 dark:text-purple-300 border border-purple-200/60 dark:border-purple-500/20">
-                  Ichidan
-                </span>
+                <span id="study-front-level" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-600 text-white">N5</span>
+                <span id="study-front-cat" class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">N5 Kanji</span>
+                <span id="study-front-meta" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-slatesurface text-slate-600 dark:text-slate-300">9 vuruş</span>
               </div>
-
-              <span id="front-status" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0">
-                Yeni
-              </span>
+              <span id="study-front-status" class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold shrink-0">Yeni</span>
             </div>
 
-            <!-- Center Content: Kanji Mode vs Verb Mode -->
-            <div class="flex-1 flex flex-col items-center justify-center my-2 text-center">
-              <!-- Kanji Front -->
-              <div id="front-kanji-view" class="flex flex-col items-center">
-                <div id="front-kanji-char" class="font-jp text-8xl sm:text-9xl font-bold text-slate-900 dark:text-white tracking-tight leading-none">
-                  食
-                </div>
-              </div>
-
-              <!-- Verb Front -->
-              <div id="front-verb-view" class="hidden flex-col items-center">
-                <span id="front-verb-reading" class="font-jp text-base sm:text-lg font-medium text-indigo-600 dark:text-indigo-400 mb-1.5">
-                  たべる
-                </span>
-                <div id="front-verb-dict" class="font-jp text-5xl sm:text-6xl font-bold text-slate-900 dark:text-white tracking-tight leading-tight">
-                  食べる
-                </div>
-                <span class="mt-3 text-[11px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-medium">
-                  Sözlük Hali (Jisho-kei)
-                </span>
-              </div>
+            <div class="flex-1 flex flex-col items-center justify-center text-center my-2">
+              <span id="study-front-reading" class="hidden font-jp text-base sm:text-lg font-medium text-indigo-600 dark:text-indigo-400 mb-1.5">たべる</span>
+              <div id="study-front-main" class="font-jp text-8xl sm:text-9xl font-bold text-slate-900 dark:text-white tracking-tight leading-none">食</div>
+              <span id="study-front-subhint" class="hidden mt-3 text-[11px] uppercase tracking-wider text-slate-400 font-medium">Sözlük Hali (Jisho-kei)</span>
             </div>
 
-            <!-- Bottom Gesture / Tap Hint -->
-            <div class="flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500 pt-2 border-t border-slate-100 dark:border-slate-800/60">
+            <div class="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800">
               <span>← Önceki</span>
               <span class="font-medium text-slate-500 dark:text-slate-400">Çevirmek için dokun</span>
               <span>Sonraki →</span>
             </div>
           </div>
 
-          <!-- =============================================================== -->
-          <!-- BACK FACE (KANJI READINGS OR VERB CONJUGATION TABLE)            -->
-          <!-- =============================================================== -->
-          <div class="absolute inset-0 w-full h-full backface-hidden rotate-y-180 bg-white dark:bg-carddark border border-indigo-200 dark:border-indigo-500/35 rounded-3xl shadow-xl shadow-slate-200/50 dark:shadow-black/50 p-5 sm:p-6 flex flex-col justify-between overflow-y-auto">
-            
-            <!-- Back Header: Meaning + Mini Term -->
+          <!-- BACK FACE -->
+          <div class="absolute inset-0 w-full h-full backface-hidden rotate-y-180 bg-white dark:bg-slatecard border border-indigo-200 dark:border-indigo-500/40 rounded-3xl shadow-xl shadow-slate-200/40 dark:shadow-black/50 p-5 sm:p-6 flex flex-col justify-between overflow-y-auto">
             <div class="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Türkçe Anlam</span>
-                <h2 id="back-meaning" class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white leading-snug">
-                  Yemek yemek
-                </h2>
+                <h2 id="study-back-meaning" class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white leading-snug">Yemek</h2>
               </div>
-              <div class="shrink-0 text-right">
-                <span id="back-term" class="font-jp text-2xl sm:text-3xl font-bold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-surface px-2.5 py-1 rounded-xl inline-block">
-                  食べる
-                </span>
-              </div>
+              <span id="study-back-term" class="font-jp text-2xl sm:text-3xl font-bold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slatesurface px-2.5 py-1 rounded-xl shrink-0">食</span>
             </div>
 
-            <!-- BACK BODY A: KANJI DETAILS -->
-            <div id="back-kanji-body" class="flex-1 flex flex-col justify-center gap-2.5 my-2.5">
+            <!-- Kanji Details -->
+            <div id="study-back-kanji" class="flex-1 flex flex-col justify-center gap-2.5 my-2">
               <div class="grid grid-cols-2 gap-2.5">
-                <div class="bg-slate-50 dark:bg-surface/80 border border-slate-200/70 dark:border-slate-800 rounded-2xl p-3">
+                <div class="bg-slate-50 dark:bg-slatesurface/70 border border-slate-200/70 dark:border-slate-700/70 rounded-2xl p-3">
                   <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block mb-0.5">On'yomi (Çince)</span>
-                  <p id="back-onyomi" class="font-jp text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100">
-                    ショク (shoku)
-                  </p>
+                  <p id="study-back-onyomi" class="font-jp text-sm font-semibold text-slate-800 dark:text-slate-100">ショク (shoku)</p>
                 </div>
-                <div class="bg-slate-50 dark:bg-surface/80 border border-slate-200/70 dark:border-slate-800 rounded-2xl p-3">
+                <div class="bg-slate-50 dark:bg-slatesurface/70 border border-slate-200/70 dark:border-slate-700/70 rounded-2xl p-3">
                   <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block mb-0.5">Kun'yomi (Japonca)</span>
-                  <p id="back-kunyomi" class="font-jp text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100">
-                    た.べる (taberu)
-                  </p>
+                  <p id="study-back-kunyomi" class="font-jp text-sm font-semibold text-slate-800 dark:text-slate-100">た.べる (taberu)</p>
                 </div>
               </div>
             </div>
 
-            <!-- BACK BODY B: VERB CONJUGATION 2-COLUMN GRID -->
-            <div id="back-verb-body" class="hidden flex-1 flex-col justify-center my-2">
-              <div class="grid grid-cols-2 gap-2 text-xs">
-                <!-- ます (Kibar) -->
-                <div class="bg-slate-50 dark:bg-surface/80 border border-slate-200/70 dark:border-slate-800 rounded-xl p-2.5">
-                  <span class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 block">ます (Kibar)</span>
-                  <span id="conj-masu" class="font-jp text-sm font-bold text-slate-900 dark:text-white mt-0.5 block">食べます (tabemasu)</span>
+            <!-- Verb Conjugation Grid (6 Forms) -->
+            <div id="study-back-verb" class="hidden flex-1 flex-col justify-center my-1.5">
+              <div class="grid grid-cols-2 gap-1.5 text-xs">
+                <div class="bg-slate-50 dark:bg-slatesurface/70 border border-slate-200/70 dark:border-slate-700/70 rounded-xl p-2">
+                  <span class="text-[10px] font-semibold text-indigo-500 block">ます (Kibar)</span>
+                  <span id="study-conj-masu" class="font-jp text-xs sm:text-sm font-bold text-slate-900 dark:text-white">食べます</span>
                 </div>
-                <!-- ない (Olumsuz) -->
-                <div class="bg-slate-50 dark:bg-surface/80 border border-slate-200/70 dark:border-slate-800 rounded-xl p-2.5">
-                  <span class="text-[10px] font-semibold text-rose-600 dark:text-rose-400 block">ない (Olumsuz)</span>
-                  <span id="conj-nai" class="font-jp text-sm font-bold text-slate-900 dark:text-white mt-0.5 block">食べない (tabenai)</span>
+                <div class="bg-slate-50 dark:bg-slatesurface/70 border border-slate-200/70 dark:border-slate-700/70 rounded-xl p-2">
+                  <span class="text-[10px] font-semibold text-rose-500 block">ない (Olumsuz)</span>
+                  <span id="study-conj-nai" class="font-jp text-xs sm:text-sm font-bold text-slate-900 dark:text-white">食べない</span>
                 </div>
-                <!-- た (Geçmiş) -->
-                <div class="bg-slate-50 dark:bg-surface/80 border border-slate-200/70 dark:border-slate-800 rounded-xl p-2.5">
-                  <span class="text-[10px] font-semibold text-amber-600 dark:text-amber-400 block">た (Geçmiş)</span>
-                  <span id="conj-ta" class="font-jp text-sm font-bold text-slate-900 dark:text-white mt-0.5 block">食べた (tabeta)</span>
+                <div class="bg-slate-50 dark:bg-slatesurface/70 border border-slate-200/70 dark:border-slate-700/70 rounded-xl p-2">
+                  <span class="text-[10px] font-semibold text-amber-500 block">た (Geçmiş)</span>
+                  <span id="study-conj-ta" class="font-jp text-xs sm:text-sm font-bold text-slate-900 dark:text-white">食べた</span>
                 </div>
-                <!-- て (Te-formu) -->
-                <div class="bg-slate-50 dark:bg-surface/80 border border-slate-200/70 dark:border-slate-800 rounded-xl p-2.5">
-                  <span class="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 block">て (Te-formu)</span>
-                  <span id="conj-te" class="font-jp text-sm font-bold text-slate-900 dark:text-white mt-0.5 block">食べて (tabete)</span>
+                <div class="bg-slate-50 dark:bg-slatesurface/70 border border-slate-200/70 dark:border-slate-700/70 rounded-xl p-2">
+                  <span class="text-[10px] font-semibold text-orange-500 block">なかった (Olumsuz Geçmiş)</span>
+                  <span id="study-conj-nakatta" class="font-jp text-xs sm:text-sm font-bold text-slate-900 dark:text-white">食べなかった</span>
                 </div>
-                <!-- られる/える (Yeterlilik - Full Width Span) -->
-                <div class="col-span-2 bg-slate-50 dark:bg-surface/80 border border-slate-200/70 dark:border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
-                  <span class="text-[10px] font-semibold text-purple-600 dark:text-purple-400 shrink-0">られる/える (Yeterlilik)</span>
-                  <span id="conj-potential" class="font-jp text-sm font-bold text-slate-900 dark:text-white text-right">食べられる (taberareru)</span>
+                <div class="bg-slate-50 dark:bg-slatesurface/70 border border-slate-200/70 dark:border-slate-700/70 rounded-xl p-2">
+                  <span class="text-[10px] font-semibold text-emerald-500 block">て (Te-formu)</span>
+                  <span id="study-conj-te" class="font-jp text-xs sm:text-sm font-bold text-slate-900 dark:text-white">食べて</span>
+                </div>
+                <div class="bg-slate-50 dark:bg-slatesurface/70 border border-slate-200/70 dark:border-slate-700/70 rounded-xl p-2">
+                  <span class="text-[10px] font-semibold text-purple-500 block">られる/える (Yeterlilik)</span>
+                  <span id="study-conj-potential" class="font-jp text-xs sm:text-sm font-bold text-slate-900 dark:text-white">食べられる</span>
                 </div>
               </div>
             </div>
 
-            <!-- Back Footer: Example Word / Sentence -->
-            <div class="bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-500/20 rounded-2xl p-3">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block mb-1">Örnek Kullanım</span>
-              <p id="back-example" class="font-jp text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
-                朝ごはんを食べます (Asagohan o tabemasu) - Kahvaltı yaparım.
-              </p>
+            <div class="bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-500/20 rounded-2xl p-2.5">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block mb-0.5">Örnek Kullanım</span>
+              <p id="study-back-example" class="font-jp text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-snug">食事 (しょくじ) — Öğün</p>
             </div>
-
           </div>
         </div>
       </div>
 
-      <!-- Thumb-Friendly Bottom Action Controls -->
-      <div id="controls-bar" class="w-full max-w-lg mt-4 sm:mt-5 grid grid-cols-4 gap-2">
-        <button onclick="prevCard()" class="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-white dark:bg-carddark border border-slate-200 dark:border-slate-800 active:scale-95 hover:bg-slate-50 dark:hover:bg-surface text-slate-700 dark:text-slate-200 font-semibold text-xs transition shadow-sm">
+      <!-- Thumb-Reachable Bottom Action Buttons -->
+      <div id="study-controls" class="w-full max-w-lg mt-4 grid grid-cols-4 gap-2">
+        <button onclick="navigateCard('study', -1, true)" class="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 active:scale-95 text-slate-700 dark:text-slate-200 font-semibold text-xs transition shadow-sm">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
           <span>Önceki</span>
         </button>
 
-        <button onclick="markStatus('review')" class="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-amber-500/15 active:scale-95 hover:bg-amber-500/25 border border-amber-500/35 text-amber-700 dark:text-amber-300 font-bold text-xs transition">
+        <button onclick="markCardStatus('study', 'review')" class="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-amber-500/15 active:scale-95 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-bold text-xs transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
           <span>Tekrar Et</span>
         </button>
 
-        <button onclick="markStatus('mastered')" class="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-emerald-500/15 active:scale-95 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 font-bold text-xs transition">
+        <button onclick="markCardStatus('study', 'learned')" class="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-emerald-500/15 active:scale-95 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 font-bold text-xs transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
           <span>Öğrendim</span>
         </button>
 
-        <button onclick="nextCard()" class="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-white dark:bg-carddark border border-slate-200 dark:border-slate-800 active:scale-95 hover:bg-slate-50 dark:hover:bg-surface text-slate-700 dark:text-slate-200 font-semibold text-xs transition shadow-sm">
+        <button onclick="navigateCard('study', 1, true)" class="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 active:scale-95 text-slate-700 dark:text-slate-200 font-semibold text-xs transition shadow-sm">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
           <span>Sonraki</span>
         </button>
       </div>
     </section>
 
-    <!-- Desktop Keyboard Hints -->
-    <footer class="hidden sm:block text-center text-xs text-slate-400 dark:text-slate-500">
-      <div class="inline-flex items-center justify-center gap-4">
-        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-surface text-slate-600 dark:text-slate-300 font-mono">Boşluk</kbd> Çevir</span>
-        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-surface text-slate-600 dark:text-slate-300 font-mono">← / →</kbd> Geçiş</span>
-        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-surface text-slate-600 dark:text-slate-300 font-mono">1</kbd> Tekrar Et</span>
-        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-surface text-slate-600 dark:text-slate-300 font-mono">2</kbd> Öğrendim</span>
-      </div>
+    <footer class="hidden sm:block text-center text-xs text-slate-400">
+      <span><kbd class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slatecard font-mono">Boşluk</kbd> Çevir · </span>
+      <span><kbd class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slatecard font-mono">← / →</kbd> Geçiş · </span>
+      <span><kbd class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slatecard font-mono">1</kbd> Tekrar Et · </span>
+      <span><kbd class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slatecard font-mono">2</kbd> Öğrendim · </span>
+      <span><kbd class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slatecard font-mono">R</kbd> Karıştır</span>
     </footer>
   </main>
 
   <!-- ===================================================================== -->
-  <!-- VIEW 2: ADMIN & MANAGEMENT PANEL (KART YÖNETİMİ)                      -->
+  <!-- VIEW 2: RASTGELE AKIŞ (DEDICATED RANDOM FLASHCARD ARENA)              -->
   <!-- ===================================================================== -->
-  <section id="admin-view" class="hidden flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-5 space-y-6">
+  <section id="view-random" class="hidden flex-1 max-w-3xl w-full mx-auto px-3 sm:px-6 py-4 flex flex-col justify-between gap-3.5">
     
-    <!-- Sub-Navigation Tabs inside Admin -->
-    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-      <div class="flex items-center gap-2">
-        <button id="tab-form-btn" onclick="switchAdminTab('form')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition">
-          + Kart Ekle / Düzenle
-        </button>
-        <button id="tab-list-btn" onclick="switchAdminTab('list')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-carddark border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 transition">
-          Tüm Kartlar (<span id="admin-total-badge">0</span>)
-        </button>
-        <button id="tab-json-btn" onclick="switchAdminTab('json')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-carddark border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 transition">
-          JSON Yedek / Aktar
-        </button>
+    <!-- Random Deck Setup & Session Stats -->
+    <div class="bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-sm space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <!-- Level Filter -->
+        <div class="flex items-center gap-1">
+          <button onclick="setRandomFilter('level', 'ALL')" id="rnd-lvl-ALL" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white">N5 + N4</button>
+          <button onclick="setRandomFilter('level', 'N5')" id="rnd-lvl-N5" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slatesurface">Sadece N5</button>
+          <button onclick="setRandomFilter('level', 'N4')" id="rnd-lvl-N4" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slatesurface">Sadece N4</button>
+        </div>
+
+        <!-- Type Filter -->
+        <div class="flex items-center gap-1">
+          <button onclick="setRandomFilter('type', 'ALL')" id="rnd-type-ALL" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900">Karışık</button>
+          <button onclick="setRandomFilter('type', 'kanji')" id="rnd-type-kanji" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slatesurface">Kanji</button>
+          <button onclick="setRandomFilter('type', 'verb')" id="rnd-type-verb" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slatesurface">Fiiller</button>
+        </div>
       </div>
 
-      <button onclick="switchView('study')" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
-        ← Çalışmaya Dön
-      </button>
+      <!-- Session Bar: Streak + Draw New Shuffled Deck -->
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div class="flex items-center gap-3 text-xs">
+          <span class="font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+            🔥 Seri: <strong id="rnd-streak" class="font-mono text-sm">0</strong>
+          </span>
+          <span class="text-slate-400">|</span>
+          <span class="text-slate-600 dark:text-slate-300 font-mono font-semibold" id="rnd-counter">1 / 180</span>
+        </div>
+
+        <button onclick="drawNewRandomDeck(true)" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-sm">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          <span>Yeni Karışık Deste Çek</span>
+        </button>
+      </div>
     </div>
 
-    <!-- =================================================================== -->
-    <!-- ADMIN TAB A: ADD / EDIT CARD FORM                                   -->
-    <!-- =================================================================== -->
-    <div id="admin-tab-form" class="bg-white dark:bg-carddark border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-sm">
+    <!-- Random Arena Card -->
+    <div class="flex-1 flex flex-col items-center justify-center my-auto">
+      <div id="rnd-card-wrapper" class="w-full max-w-lg perspective-1000">
+        <div id="rnd-flashcard" onclick="flipCard('random')" class="relative w-full h-[400px] sm:h-[430px] cursor-pointer transform-style-3d no-select">
+          <!-- FRONT FACE -->
+          <div class="absolute inset-0 w-full h-full backface-hidden bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl shadow-slate-200/40 dark:shadow-black/50 p-5 sm:p-7 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span id="rnd-front-level" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-600 text-white">N5</span>
+                <span id="rnd-front-cat" class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">N5 Kanji</span>
+                <span id="rnd-front-meta" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-slatesurface text-slate-600 dark:text-slate-300">9 vuruş</span>
+              </div>
+              <span id="rnd-front-status" class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold shrink-0">Yeni</span>
+            </div>
+
+            <div class="flex-1 flex flex-col items-center justify-center text-center my-2">
+              <span id="rnd-front-reading" class="hidden font-jp text-base sm:text-lg font-medium text-indigo-600 dark:text-indigo-400 mb-1.5">たべる</span>
+              <div id="rnd-front-main" class="font-jp text-8xl sm:text-9xl font-bold text-slate-900 dark:text-white tracking-tight leading-none">食</div>
+              <span id="rnd-front-subhint" class="hidden mt-3 text-[11px] uppercase tracking-wider text-slate-400 font-medium">Sözlük Hali (Jisho-kei)</span>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <span>← Önceki</span>
+              <span class="font-medium text-indigo-500">Tekrarsız Rastgele Akış</span>
+              <span>Sonraki →</span>
+            </div>
+          </div>
+
+          <!-- BACK FACE -->
+          <div class="absolute inset-0 w-full h-full backface-hidden rotate-y-180 bg-white dark:bg-slatecard border border-indigo-200 dark:border-indigo-500/40 rounded-3xl shadow-xl shadow-slate-200/40 dark:shadow-black/50 p-5 sm:p-6 flex flex-col justify-between overflow-y-auto">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Türkçe Anlam</span>
+                <h2 id="rnd-back-meaning" class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white leading-snug">Yemek</h2>
+              </div>
+              <span id="rnd-back-term" class="font-jp text-2xl sm:text-3xl font-bold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slatesurface px-2.5 py-1 rounded-xl shrink-0">食</span>
+            </div>
+
+            <div id="rnd-back-kanji" class="flex-1 flex flex-col justify-center gap-2.5 my-2">
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="bg-slate-50 dark:bg-slatesurface/70 border border-slate-200/70 dark:border-slate-700/70 rounded-2xl p-3">
+                  <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block mb-0.5">On'yomi (Çince)</span>
+                  <p id="rnd-back-onyomi" class="font-jp text-sm font-semibold text-slate-800 dark:text-slate-100">ショク (shoku)</p>
+                </div>
+                <div class="bg-slate-50 dark:bg-slatesurface/70 border border-slate-200/70 dark:border-slate-700/70 rounded-2xl p-3">
+                  <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block mb-0.5">Kun'yomi (Japonca)</span>
+                  <p id="rnd-back-kunyomi" class="font-jp text-sm font-semibold text-slate-800 dark:text-slate-100">た.べる (taberu)</p>
+                </div>
+              </div>
+            </div>
+
+            <div id="rnd-back-verb" class="hidden flex-1 flex-col justify-center my-1.5">
+              <div class="grid grid-cols-2 gap-1.5 text-xs">
+                <div class="bg-slate-50 dark:bg-slatesurface/70 border border-slate-200/70 dark:border-slate-700/70 rounded-xl p-2">
+                  <span class="text-[10px] font-semibold text-indigo-500 block">ます (Kibar)</span>
+                  <span id="rnd-conj-masu" class="font-jp text-xs sm:text-sm font-bold text-slate-900 dark:text-white">食べます</span>
+                </div>
+                <div class="bg-slate-50 dark:bg-slatesurface/70 border border-slate-200/70 dark:border-slate-700/70 rounded-xl p-2">
+                  <span class="text-[10px] font-semibold text-rose-500 block">ない (Olumsuz)</span>
+                  <span id="rnd-conj-nai" class="font-jp text-xs sm:text-sm font-bold text-slate-900 dark:text-white">食べない</span>
+                </div>
+                <div class="bg-slate-50 dark:bg-slatesurface/70 border border-slate-200/70 dark:border-slate-700/70 rounded-xl p-2">
+                  <span class="text-[10px] font-semibold text-amber-500 block">た (Geçmiş)</span>
+                  <span id="rnd-conj-ta" class="font-jp text-xs sm:text-sm font-bold text-slate-900 dark:text-white">食べた</span>
+                </div>
+                <div class="bg-slate-50 dark:bg-slatesurface/70 border border-slate-200/70 dark:border-slate-700/70 rounded-xl p-2">
+                  <span class="text-[10px] font-semibold text-orange-500 block">なかった (Olumsuz Geçmiş)</span>
+                  <span id="rnd-conj-nakatta" class="font-jp text-xs sm:text-sm font-bold text-slate-900 dark:text-white">食べなかった</span>
+                </div>
+                <div class="bg-slate-50 dark:bg-slatesurface/70 border border-slate-200/70 dark:border-slate-700/70 rounded-xl p-2">
+                  <span class="text-[10px] font-semibold text-emerald-500 block">て (Te-formu)</span>
+                  <span id="rnd-conj-te" class="font-jp text-xs sm:text-sm font-bold text-slate-900 dark:text-white">食べて</span>
+                </div>
+                <div class="bg-slate-50 dark:bg-slatesurface/70 border border-slate-200/70 dark:border-slate-700/70 rounded-xl p-2">
+                  <span class="text-[10px] font-semibold text-purple-500 block">られる/える (Yeterlilik)</span>
+                  <span id="rnd-conj-potential" class="font-jp text-xs sm:text-sm font-bold text-slate-900 dark:text-white">食べられる</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-500/20 rounded-2xl p-2.5">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block mb-0.5">Örnek Kullanım</span>
+              <p id="rnd-back-example" class="font-jp text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-snug">食事 (しょくじ) — Öğün</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Random Arena Controls -->
+      <div class="w-full max-w-lg mt-4 grid grid-cols-4 gap-2">
+        <button onclick="navigateCard('random', -1, true)" class="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 active:scale-95 text-slate-700 dark:text-slate-200 font-semibold text-xs transition shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+          <span>Önceki</span>
+        </button>
+
+        <button onclick="markCardStatus('random', 'review')" class="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-amber-500/15 active:scale-95 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-bold text-xs transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span>Tekrar Et</span>
+        </button>
+
+        <button onclick="markCardStatus('random', 'learned')" class="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-emerald-500/15 active:scale-95 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 font-bold text-xs transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+          <span>Öğrendim</span>
+        </button>
+
+        <button onclick="navigateCard('random', 1, true)" class="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 active:scale-95 text-slate-700 dark:text-slate-200 font-semibold text-xs transition shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          <span>Sonraki</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 3: LİSTE & ARAMA (JISHO-STYLE QUICK DICTIONARY LOOKUP)            -->
+  <!-- ===================================================================== -->
+  <section id="view-dict" class="hidden flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-4 space-y-4">
+    <div class="bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 shadow-sm space-y-3">
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <input type="text" id="dict-search" oninput="renderDictionaryList()" placeholder="Kanji (食), okunuş (taberu / ショク) veya Türkçe anlam ara..." class="w-full pl-9 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slatebg border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-indigo-500" />
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        </div>
+        <div class="flex gap-2">
+          <select id="dict-level-filter" onchange="renderDictionaryList()" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slatebg border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium focus:outline-none">
+            <option value="ALL">Tüm Seviyeler</option>
+            <option value="N5">JLPT N5</option>
+            <option value="N4">JLPT N4</option>
+          </select>
+          <select id="dict-type-filter" onchange="renderDictionaryList()" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slatebg border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium focus:outline-none">
+            <option value="ALL">Kanji + Fiil</option>
+            <option value="kanji">Sadece Kanji</option>
+            <option value="verb">Sadece Fiiller</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+        <span id="dict-result-count">180 kayıt listeleniyor</span>
+        <span>Detaylar için karta dokun</span>
+      </div>
+    </div>
+
+    <div id="dict-list-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <!-- Populated dynamically -->
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 4: YÖNETİM (+ EKLE / DÜZENLE / JSON YEDEK / GÜNCELLE)            -->
+  <!-- ===================================================================== -->
+  <section id="view-admin" class="hidden flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-4 space-y-5">
+    
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+      <div class="flex items-center gap-1.5">
+        <button id="admin-sub-form" onclick="switchAdminSub('form')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white transition">
+          + Kart Ekle / Düzenle
+        </button>
+        <button id="admin-sub-manage" onclick="switchAdminSub('manage')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 transition">
+          Kartları Yönet (<span id="admin-count-badge">0</span>)
+        </button>
+        <button id="admin-sub-json" onclick="switchAdminSub('json')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 transition">
+          JSON & Senkron
+        </button>
+      </div>
+    </div>
+
+    <!-- ADMIN SUBTAB 1: ADD / EDIT FORM -->
+    <div id="admin-panel-form" class="bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-sm">
       <div class="flex items-center justify-between mb-5">
         <div>
-          <h2 id="form-title" class="text-lg font-bold">Yeni Kart Oluştur</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Kanji kelimesi veya çekimli fiil kartı ekleyebilirsin.</p>
+          <h2 id="form-heading" class="text-lg font-bold">Yeni Kart Ekle</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Kendi Kanji veya çekimli fiil kartını oluştur.</p>
         </div>
-        <button id="cancel-edit-btn" onclick="resetCardForm()" class="hidden px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 dark:bg-surface text-slate-600 dark:text-slate-300">
-          Düzenlemeyi İptal Et
+        <button id="form-cancel-btn" onclick="resetAdminForm()" class="hidden px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slatesurface text-slate-600 dark:text-slate-300">
+          İptal Et
         </button>
       </div>
 
-      <form id="card-editor-form" onsubmit="saveCardFromForm(event)" class="space-y-4">
-        <input type="hidden" id="edit-card-id" value="" />
+      <form id="card-form" onsubmit="handleFormSubmit(event)" class="space-y-4">
+        <input type="hidden" id="edit-id" value="" />
 
-        <!-- Card Type Selector Toggle -->
-        <div>
-          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Kart Türü</label>
-          <div class="grid grid-cols-2 gap-2.5 max-w-md">
-            <button type="button" id="type-btn-kanji" onclick="setFormCardType('kanji')" class="py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold border-2 border-indigo-600 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 transition">
-              漢 Kanji / Kelime
-            </button>
-            <button type="button" id="type-btn-verb" onclick="setFormCardType('verb')" class="py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface text-slate-600 dark:text-slate-300 transition">
-              動 Fiil & Çekimi
-            </button>
-          </div>
+        <!-- Type Switch -->
+        <div class="grid grid-cols-2 gap-2.5 max-w-md">
+          <button type="button" id="btn-type-kanji" onclick="setEditorType('kanji')" class="py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold border-2 border-indigo-600 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 transition">
+            漢 Kanji Kartı
+          </button>
+          <button type="button" id="btn-type-verb" onclick="setEditorType('verb')" class="py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slatesurface text-slate-600 dark:text-slate-300 transition">
+            動 Fiil & Çekimi
+          </button>
         </div>
 
-        <!-- Category Selection + Inline New Category Creation -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <!-- Level & Category -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Kategori *</label>
-            <div class="flex gap-2">
-              <select id="form-category" onchange="handleCategorySelectChange()" class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-surface border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-indigo-500">
-                <!-- Populated dynamically -->
-              </select>
-              <button type="button" onclick="toggleNewCategoryInput()" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-surface border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:border-indigo-500 transition shrink-0" title="Yeni Kategori Oluştur">
-                + Yeni
-              </button>
-            </div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">JLPT Seviyesi</label>
+            <select id="inp-level" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slatesurface border border-slate-200 dark:border-slate-700 text-sm">
+              <option value="N5">JLPT N5</option>
+              <option value="N4">JLPT N4</option>
+              <option value="Özel">Özel / Diğer</option>
+            </select>
           </div>
-
-          <!-- Inline New Category Input (Hidden by default) -->
-          <div id="new-category-box" class="hidden">
-            <label class="block text-xs font-semibold text-indigo-600 dark:text-indigo-400 mb-1">Yeni Kategori Adı</label>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Kategori</label>
             <div class="flex gap-2">
-              <input type="text" id="new-category-name" placeholder="Örn: Sıfatlar, JLPT N4..." class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-surface border border-indigo-400 text-sm focus:outline-none" />
-              <button type="button" onclick="confirmNewCategory()" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">
-                Ekle
-              </button>
+              <select id="inp-category" class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slatesurface border border-slate-200 dark:border-slate-700 text-sm"></select>
+              <button type="button" onclick="toggleNewCatBox()" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slatesurface border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:border-indigo-500 shrink-0">+ Yeni</button>
             </div>
           </div>
         </div>
 
-        <!-- DYNAMIC FIELDS: KANJI CARD -->
-        <div id="fields-kanji" class="space-y-3.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div id="new-cat-box" class="hidden flex gap-2">
+          <input type="text" id="inp-new-cat" placeholder="Yeni kategori adı (Örn: Sıfatlar, Günlük Kalıplar)..." class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slatesurface border border-indigo-400 text-sm" />
+          <button type="button" onclick="addNewCategory()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Oluştur</button>
+        </div>
+
+        <!-- KANJI FIELDS -->
+        <div id="editor-kanji-fields" class="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Kanji / Kelime *</label>
-              <input type="text" id="f-kanji" placeholder="Örn: 水 veya 食べる" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-surface border border-slate-200 dark:border-slate-700 font-jp text-lg focus:outline-none focus:border-indigo-500" />
+              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Kanji *</label>
+              <input type="text" id="inp-k-front" placeholder="Örn: 水" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slatesurface border border-slate-200 dark:border-slate-700 font-jp text-lg" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Türkçe Anlamı *</label>
-              <input type="text" id="f-kanji-meaning" placeholder="Örn: Su" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-surface border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-indigo-500" />
+              <input type="text" id="inp-k-meaning" placeholder="Örn: Su" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slatesurface border border-slate-200 dark:border-slate-700 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Vuruş Sayısı</label>
+              <input type="number" id="inp-k-strokes" placeholder="Örn: 4" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slatesurface border border-slate-200 dark:border-slate-700 text-sm" />
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">On'yomi (Çince Okunuş)</label>
-              <input type="text" id="f-onyomi" placeholder="Örn: スイ (sui)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-surface border border-slate-200 dark:border-slate-700 font-jp text-sm focus:outline-none focus:border-indigo-500" />
+              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">On'yomi (Katakana + Romaji)</label>
+              <input type="text" id="inp-k-onyomi" placeholder="スイ (sui)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slatesurface border border-slate-200 dark:border-slate-700 font-jp text-sm" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Kun'yomi (Japonca Okunuş)</label>
-              <input type="text" id="f-kunyomi" placeholder="Örn: みず (mizu)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-surface border border-slate-200 dark:border-slate-700 font-jp text-sm focus:outline-none focus:border-indigo-500" />
+              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Kun'yomi (Hiragana + Romaji)</label>
+              <input type="text" id="inp-k-kunyomi" placeholder="みず (mizu)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slatesurface border border-slate-200 dark:border-slate-700 font-jp text-sm" />
             </div>
           </div>
         </div>
 
-        <!-- DYNAMIC FIELDS: VERB CONJUGATION CARD -->
-        <div id="fields-verb" class="hidden space-y-3.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <!-- VERB FIELDS -->
+        <div id="editor-verb-fields" class="hidden space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Sözlük Hali (Fiil) *</label>
-              <input type="text" id="f-verb-dict" placeholder="Örn: 食べる" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-surface border border-slate-200 dark:border-slate-700 font-jp text-base focus:outline-none focus:border-indigo-500" />
+              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Fiil (Sözlük Hali) *</label>
+              <input type="text" id="inp-v-front" placeholder="Örn: 食べる" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slatesurface border border-slate-200 dark:border-slate-700 font-jp text-base" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Okunuşu (Hiragana)</label>
-              <input type="text" id="f-verb-reading" placeholder="Örn: たべる (taberu)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-surface border border-slate-200 dark:border-slate-700 font-jp text-sm focus:outline-none focus:border-indigo-500" />
+              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Okunuşu (Hiragana + Romaji)</label>
+              <input type="text" id="inp-v-reading" placeholder="たべる (taberu)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slatesurface border border-slate-200 dark:border-slate-700 font-jp text-sm" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Fiil Grubu</label>
-              <select id="f-verb-group" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-surface border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-indigo-500">
-                <option value="Ichidan (Ru-fiili)">Ichidan (Ru-fiili)</option>
-                <option value="Godan (U-fiili)">Godan (U-fiili)</option>
-                <option value="Düzensiz (Irregular)">Düzensiz (Irregular)</option>
+              <select id="inp-v-group" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slatesurface border border-slate-200 dark:border-slate-700 text-sm">
+                <option value="Ichidan (る-fiil)">Ichidan (る-fiil)</option>
+                <option value="Godan (う-fiil)">Godan (う-fiil)</option>
+                <option value="Düzensiz">Düzensiz</option>
               </select>
             </div>
           </div>
 
           <div>
             <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Türkçe Anlamı *</label>
-            <input type="text" id="f-verb-meaning" placeholder="Örn: Yemek yemek" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-surface border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-indigo-500" />
+            <input type="text" id="inp-v-meaning" placeholder="Örn: Yemek yemek" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slatesurface border border-slate-200 dark:border-slate-700 text-sm" />
           </div>
 
-          <!-- Conjugation Inputs -->
-          <div class="bg-slate-50 dark:bg-oled/60 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-3">
-            <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400 block">Çekim Tablosu</span>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-[11px] font-medium text-slate-500 mb-1">ます (Kibar)</label>
-                <input type="text" id="f-conj-masu" placeholder="食べます (tabemasu)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-surface border border-slate-200 dark:border-slate-700 font-jp text-xs sm:text-sm focus:outline-none focus:border-indigo-500" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-medium text-slate-500 mb-1">ない (Olumsuz)</label>
-                <input type="text" id="f-conj-nai" placeholder="食べない (tabenai)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-surface border border-slate-200 dark:border-slate-700 font-jp text-xs sm:text-sm focus:outline-none focus:border-indigo-500" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-medium text-slate-500 mb-1">た (Geçmiş)</label>
-                <input type="text" id="f-conj-ta" placeholder="食べた (tabeta)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-surface border border-slate-200 dark:border-slate-700 font-jp text-xs sm:text-sm focus:outline-none focus:border-indigo-500" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-medium text-slate-500 mb-1">て (Te-formu)</label>
-                <input type="text" id="f-conj-te" placeholder="食べて (tabete)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-surface border border-slate-200 dark:border-slate-700 font-jp text-xs sm:text-sm focus:outline-none focus:border-indigo-500" />
-              </div>
-              <div class="sm:col-span-2">
-                <label class="block text-[11px] font-medium text-slate-500 mb-1">られる / える (Yeterlilik - Yapabilmek)</label>
-                <input type="text" id="f-conj-potential" placeholder="食べられる (taberareru)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-surface border border-slate-200 dark:border-slate-700 font-jp text-xs sm:text-sm focus:outline-none focus:border-indigo-500" />
-              </div>
+          <div class="bg-slate-50 dark:bg-slatebg/70 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-medium text-slate-500 mb-1">ます (Kibar)</label>
+              <input type="text" id="inp-c-masu" placeholder="食べます (tabemasu)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slatesurface border border-slate-200 dark:border-slate-700 font-jp text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-500 mb-1">ない (Olumsuz)</label>
+              <input type="text" id="inp-c-nai" placeholder="食べない (tabenai)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slatesurface border border-slate-200 dark:border-slate-700 font-jp text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-500 mb-1">た (Geçmiş)</label>
+              <input type="text" id="inp-c-ta" placeholder="食べた (tabeta)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slatesurface border border-slate-200 dark:border-slate-700 font-jp text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-500 mb-1">なかった (Olumsuz Geçmiş)</label>
+              <input type="text" id="inp-c-nakatta" placeholder="食べなかった (tabenakatta)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slatesurface border border-slate-200 dark:border-slate-700 font-jp text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-500 mb-1">て (Te-formu)</label>
+              <input type="text" id="inp-c-te" placeholder="食べて (tabete)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slatesurface border border-slate-200 dark:border-slate-700 font-jp text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-500 mb-1">られる/える (Yeterlilik)</label>
+              <input type="text" id="inp-c-potential" placeholder="食べられる (taberareru)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slatesurface border border-slate-200 dark:border-slate-700 font-jp text-xs" />
             </div>
           </div>
         </div>
 
-        <!-- Shared Example Sentence Field -->
         <div>
-          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Örnek Kelime veya Cümle (Okunuş & Türkçe Çeviri)</label>
-          <input type="text" id="f-example" placeholder="Örn: 水を飲みます (Mizu o nomimasu) - Su içerim." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-surface border border-slate-200 dark:border-slate-700 font-jp text-sm focus:outline-none focus:border-indigo-500" />
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Örnek Kelime / Cümle</label>
+          <input type="text" id="inp-example" placeholder="水を飲みます (みずをのみます) — Su içerim." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slatesurface border border-slate-200 dark:border-slate-700 font-jp text-sm" />
         </div>
 
-        <!-- Submit Button -->
-        <div class="pt-2 flex items-center justify-end gap-3">
-          <button type="submit" id="save-card-btn" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-md shadow-indigo-500/20 transition">
+        <div class="pt-2 flex justify-end">
+          <button type="submit" id="form-submit-btn" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition shadow-md shadow-indigo-500/20">
             Kartı Kaydet
           </button>
         </div>
       </form>
     </div>
 
-    <!-- =================================================================== -->
-    <!-- ADMIN TAB B: SEARCHABLE CARD LIST & CRUD                            -->
-    <!-- =================================================================== -->
-    <div id="admin-tab-list" class="hidden space-y-4">
-      <div class="flex flex-col sm:flex-row gap-2.5">
-        <input type="text" id="admin-search" oninput="renderAdminList()" placeholder="Kanji, fiil, anlam veya okunuş ara..." class="flex-1 px-4 py-2.5 rounded-xl bg-white dark:bg-carddark border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-indigo-500" />
-        <select id="admin-cat-filter" onchange="renderAdminList()" class="px-3.5 py-2.5 rounded-xl bg-white dark:bg-carddark border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-indigo-500">
-          <!-- Populated dynamically -->
-        </select>
-      </div>
-
-      <div id="admin-cards-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <!-- Populated dynamically -->
-      </div>
+    <!-- ADMIN SUBTAB 2: MANAGE / DELETE CARDS -->
+    <div id="admin-panel-manage" class="hidden space-y-3">
+      <input type="text" id="admin-manage-search" oninput="renderAdminManageList()" placeholder="Düzenlemek veya silmek için ara..." class="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 text-sm" />
+      <div id="admin-manage-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
     </div>
 
-    <!-- =================================================================== -->
-    <!-- ADMIN TAB C: JSON BACKUP & BULK SYNC (PC <-> ANDROID)               -->
-    <!-- =================================================================== -->
-    <div id="admin-tab-json" class="hidden bg-white dark:bg-carddark border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 space-y-4">
+    <!-- ADMIN SUBTAB 3: JSON & MERGE BUILT-IN DECK -->
+    <div id="admin-panel-json" class="hidden bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">Varsayılan N5 & N4 Destesini Güncelle / Birleştir</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Kendi eklediğin özel kartları ve ilerlemeni silmeden yerleşik ~180 N5/N4 kartını destene ekler.</p>
+        </div>
+        <button onclick="mergeBuiltInDataset()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 transition">
+          Varsayılan N5/N4 Kartlarını Birleştir
+        </button>
+      </div>
+
       <div>
-        <h3 class="text-base sm:text-lg font-bold">JSON Yedekleme & Toplu Kart Aktarımı</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-          Bilgisayarda hazırladığın kartları JSON olarak kopyalayıp telefonuna yapıştırabilir veya mevcut desteni yedekleyebilirsin.
-        </p>
+        <h3 class="text-sm sm:text-base font-bold mb-1">JSON Yedekleme & Cihazlar Arası Aktarım</h3>
+        <textarea id="json-box" rows="9" class="w-full p-3.5 rounded-2xl bg-slate-50 dark:bg-slatebg border border-slate-200 dark:border-slate-800 font-mono text-xs" spellcheck="false"></textarea>
       </div>
 
-      <textarea id="json-textarea" rows="10" class="w-full p-3.5 rounded-2xl bg-slate-50 dark:bg-oled border border-slate-200 dark:border-slate-800 font-mono text-xs focus:outline-none focus:border-indigo-500" spellcheck="false"></textarea>
-
-      <div class="flex flex-wrap items-center justify-between gap-2.5">
-        <div class="flex flex-wrap items-center gap-2">
-          <button onclick="copyJson()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-surface dark:hover:bg-slate-700 transition">
-            Panoya Kopyala
-          </button>
-          <button onclick="downloadJsonFile()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-surface dark:hover:bg-slate-700 transition">
-            .json İndir
-          </button>
-          <button onclick="resetAllProgress()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition">
-            İlerlemeyi Sıfırla
-          </button>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="copyJsonToClipboard()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slatesurface">Panoya Kopyala</button>
+          <button onclick="downloadJsonBackup()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slatesurface">.json İndir</button>
+          <button onclick="resetProgressOnly()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/10">İlerlemeyi Sıfırla</button>
         </div>
-
-        <div class="flex items-center gap-2">
-          <button onclick="importJson(false)" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/25 transition">
-            Mevcut Desteye Ekle
-          </button>
-          <button onclick="importJson(true)" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition">
-            Tümünün Üzerine Yaz
-          </button>
+        <div class="flex gap-2">
+          <button onclick="importJsonData(false)" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">Mevcut Desteye Ekle</button>
+          <button onclick="importJsonData(true)" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white">Üzerine Yaz</button>
         </div>
       </div>
     </div>
-
   </section>
 
   <!-- ===================================================================== -->
-  <!-- APPLICATION LOGIC                                                     -->
+  <!-- DICTIONARY DETAIL MODAL                                               -->
+  <!-- ===================================================================== -->
+  <div id="dict-modal" onclick="closeDictModal(event)" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="dict-modal-body" class="bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-700 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+      <!-- Populated dynamically -->
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- COMPLETE DATASET & APPLICATION ENGINE                                 -->
   <!-- ===================================================================== -->
   <script>
-    const STORAGE_KEY = 'kanji_verb_study_v2';
-    const CATEGORIES_KEY = 'kanji_verb_categories_v2';
-    const THEME_KEY = 'kanji_verb_theme_v2';
+    const STORAGE_KEY = 'kanji_verb_jlpt_v3';
+    const CATS_KEY = 'kanji_verb_cats_v3';
+    const THEME_KEY = 'kanji_verb_theme_v3';
 
-    const DEFAULT_CATEGORIES = ['Kanji (N5-N4)', 'Fiiller & Çekimler'];
+    const DEFAULT_CATEGORIES = ['N5 Kanji', 'N4 Kanji', 'N5 Fiiller', 'N4 Fiiller'];
 
-    // Rich Starter Dataset: 20 Common N5-N4 Kanji + 10 Essential Conjugated Verbs
-    const STARTER_DECK = [
-      // --- 20 KANJI CARDS ---
-      { id: 'k1', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '食', meaning: 'Yemek, Yiyecek', onyomi: 'ショク (shoku)', kunyomi: 'た.べる (taberu)', example: '食事 (shokuji) - Öğün, yemek', status: 'new' },
-      { id: 'k2', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '飲', meaning: 'İçmek', onyomi: 'イン (in)', kunyomi: 'の.む (nomu)', example: '飲み物 (nomimono) - İçecek', status: 'new' },
-      { id: 'k3', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '行', meaning: 'Gitmek, Satır', onyomi: 'コウ (kō), ギョウ (gyō)', kunyomi: 'い.く (iku)', example: '銀行 (ginkō) - Banka', status: 'new' },
-      { id: 'k4', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '来', meaning: 'Gelmek, Gelecek', onyomi: 'ライ (rai)', kunyomi: 'く.る (kuru)', example: '来年 (rainen) - Gelecek yıl', status: 'new' },
-      { id: 'k5', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '見', meaning: 'Görmek, Bakmak', onyomi: 'ケン (ken)', kunyomi: 'み.る (miru)', example: '意見 (iken) - Fikir, görüş', status: 'new' },
-      { id: 'k6', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '聞', meaning: 'Duymak, Dinlemek, Sormak', onyomi: 'ブン (bun), モン (mon)', kunyomi: 'き.く (kiku)', example: '新聞 (shinbun) - Gazete', status: 'new' },
-      { id: 'k7', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '読', meaning: 'Okumak', onyomi: 'ドク (doku)', kunyomi: 'よ.む (yomu)', example: '読書 (dokusho) - Kitap okuma', status: 'new' },
-      { id: 'k8', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '書', meaning: 'Yazmak, Kitap', onyomi: 'ショ (sho)', kunyomi: 'か.く (kaku)', example: '辞書 (jisho) - Sözlük', status: 'new' },
-      { id: 'k9', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '話', meaning: 'Konuşmak, Hikaye', onyomi: 'ワ (wa)', kunyomi: 'はな.す (hanasu)', example: '電話 (denwa) - Telefon', status: 'new' },
-      { id: 'k10', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '買', meaning: 'Satın Almak', onyomi: 'バイ (bai)', kunyomi: 'か.う (kau)', example: '買い物 (kaimono) - Alışveriş', status: 'new' },
-      { id: 'k11', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '時', meaning: 'Zaman, Saat', onyomi: 'ジ (ji)', kunyomi: 'とき (toki)', example: '時間 (jikan) - Zaman, süre', status: 'new' },
-      { id: 'k12', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '駅', meaning: 'İstasyon', onyomi: 'エキ (eki)', kunyomi: '—', example: '駅前 (ekimae) - İstasyon önü', status: 'new' },
-      { id: 'k13', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '電', meaning: 'Elektrik', onyomi: 'デン (den)', kunyomi: '—', example: '電車 (densha) - Tren', status: 'new' },
-      { id: 'k14', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '車', meaning: 'Araba, Tekerlekli Araç', onyomi: 'シャ (sha)', kunyomi: 'くるま (kuruma)', example: '自転車 (jitensha) - Bisiklet', status: 'new' },
-      { id: 'k15', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '会', meaning: 'Buluşmak, Toplantı', onyomi: 'カイ (kai)', kunyomi: 'あ.う (au)', example: '会社 (kaisha) - Şirket', status: 'new' },
-      { id: 'k16', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '勉', meaning: 'Çaba Göstermek', onyomi: 'ベン (ben)', kunyomi: 'つと.める (tsutomeru)', example: '勉強 (benkyō) - Ders çalışma', status: 'new' },
-      { id: 'k17', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '強', meaning: 'Güçlü, Zorlamak', onyomi: 'キョウ (kyō)', kunyomi: 'つよ.い (tsuyoi)', example: '強い (tsuyoi) - Güçlü', status: 'new' },
-      { id: 'k18', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '教', meaning: 'Öğretmek', onyomi: 'キョウ (kyō)', kunyomi: 'おし.える (oshieru)', example: '教室 (kyōshitsu) - Sınıf', status: 'new' },
-      { id: 'k19', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '質', meaning: 'Nitelik, Kalite, Soru', onyomi: 'シツ (shitsu)', kunyomi: 'たち (tachi)', example: '質問 (shitsumon) - Soru', status: 'new' },
-      { id: 'k20', type: 'kanji', category: 'Kanji (N5-N4)', kanji: '問', meaning: 'Soru, Problem', onyomi: 'モン (mon)', kunyomi: 'と.う (tou)', example: '問題 (mondai) - Problem, soru', status: 'new' },
+    // Compact Data Builder for ~180 Accurate Jisho.org-Inspired JLPT N5 & N4 Cards
+    function buildStarterDataset() {
+      // [front, onyomi, kunyomi, meaning, strokes, example]
+      const n5KanjiRaw = [
+        ['一', 'イチ (ichi), イツ (itsu)', 'ひと.つ (hitotsu)', 'Bir (1)', 1, '一つ (ひとつ) — Bir adet'],
+        ['二', 'ニ (ni)', 'ふた.つ (futatsu)', 'İki (2)', 2, '二月 (にがつ) — Şubat ayı'],
+        ['三', 'サン (san)', 'みっ.つ (mittsu)', 'Üç (3)', 3, '三日 (みっか) — Ayın 3. günü / 3 gün'],
+        ['四', 'シ (shi)', 'よん (yon), よっ.つ (yottsu)', 'Dört (4)', 5, '四時 (よじ) — Saat dört'],
+        ['五', 'ゴ (go)', 'いつ.つ (itsutsu)', 'Beş (5)', 4, '五分 (ごふん) — Beş dakika'],
+        ['六', 'ロク (roku)', 'むっ.つ (muttsu)', 'Altı (6)', 4, '六百 (ろっぴゃく) — Altı yüz'],
+        ['七', 'シチ (shichi)', 'なな.つ (nanatsu)', 'Yedi (7)', 2, '七月 (しちがつ) — Temmuz ayı'],
+        ['八', 'ハチ (hachi)', 'やっ.つ (yattsu)', 'Sekiz (8)', 2, '八百屋 (やおや) — Manav'],
+        ['九', 'キュウ (kyū), ク (ku)', 'ここの.つ (kokonotsu)', 'Dokuz (9)', 2, '九時 (くじ) — Saat dokuz'],
+        ['十', 'ジュウ (jū)', 'とお (tō)', 'On (10)', 2, '十分 (じゅっぷん) — On dakika'],
+        ['百', 'ヒャク (hyaku)', 'もも (momo)', 'Yüz (100)', 6, '三百 (さんびゃく) — Üç yüz'],
+        ['千', 'セン (sen)', 'ち (chi)', 'Bin (1.000)', 3, '千円 (せんえん) — Bin Yen'],
+        ['万', 'マン (man), バン (ban)', 'よろず (yorozu)', 'On Bin (10.000)', 3, '一万円 (いちまんえん) — On bin Yen'],
+        ['円', 'エン (en)', 'まる.い (marui)', 'Yen (Para Birimi), Yuvarlak', 4, '百円 (ひゃくえん) — Yüz Yen'],
+        ['日', 'ニチ (nichi), ジツ (jitsu)', 'ひ (hi), -か (-ka)', 'Gün, Güneş', 4, '日曜日 (にちようび) — Pazar günü'],
+        ['月', 'ゲツ (getsu), ガツ (gatsu)', 'つき (tsuki)', 'Ay, Dolunay', 4, '月曜日 (げつようび) — Pazartesi'],
+        ['火', 'カ (ka)', 'ひ (hi)', 'Ateş', 4, '火曜日 (かようび) — Salı günü'],
+        ['水', 'スイ (sui)', 'みず (mizu)', 'Su', 4, '水曜日 (すいようび) — Çarşamba'],
+        ['木', 'モク (moku), ボク (boku)', 'き (ki)', 'Ağaç, Odun', 4, '木曜日 (もくようび) — Perşembe'],
+        ['金', 'キン (kin), コン (kon)', 'かね (kane)', 'Altın, Para', 8, 'お金 (おかね) — Para'],
+        ['土', 'ド (do), ト (to)', 'つち (tsuchi)', 'Toprak, Zemin', 3, '土曜日 (どようび) — Cumartesi'],
+        ['年', 'ネン (nen)', 'とし (toshi)', 'Yıl, Yaş', 6, '今年 (ことし) — Bu yıl'],
+        ['時', 'ジ (ji)', 'とき (toki)', 'Zaman, Saat', 10, '時間 (じかん) — Zaman, süre'],
+        ['分', 'フン (fun), ブン (bun)', 'わ.かる (wakaru)', 'Dakika, Bölmek, Anlamak', 4, '半分 (はんぶん) — Yarım'],
+        ['半', 'ハン (han)', 'なか.ば (nakaba)', 'Yarım, Buçuk', 5, '三時半 (さんじはん) — Saat üç buçuk'],
+        ['今', 'コン (kon), キン (kin)', 'いま (ima)', 'Şimdi, Şu an', 4, '今日 (きょう) — Bugün'],
+        ['先', 'セン (sen)', 'さき (saki)', 'Önceki, İleri, Uç', 6, '先生 (せんせい) — Öğretmen'],
+        ['来', 'ライ (rai)', 'く.る (kuru)', 'Gelmek, Gelecek', 7, '来週 (らいしゅう) — Gelecek hafta'],
+        ['週', 'シュウ (shū)', '—', 'Hafta', 11, '毎週 (まいしゅう) — Her hafta'],
+        ['毎', 'マイ (mai)', 'ごと (goto)', 'Her (Zaman)', 6, '毎日 (まいにち) — Her gün'],
+        ['人', 'ジン (jin), ニン (nin)', 'ひと (hito)', 'İnsan, Kişi', 2, '日本人 (にほんじん) — Japon kişi'],
+        ['男', 'ダン (dan), ナン (nan)', 'おとこ (otoko)', 'Erkek', 7, '男の人 (おとこのひと) — Erkek kişi'],
+        ['女', 'ジョ (jo), ニョ (nyo)', 'おんな (on\'na)', 'Kadın', 3, '女の子 (おんなのこ) — Kız çocuğu'],
+        ['子', 'シ (shi), ス (su)', 'こ (ko)', 'Çocuk', 3, '子ども (こども) — Çocuk'],
+        ['母', 'ボ (bo)', 'はは (haha)', 'Anne', 5, 'お母さん (おかあさん) — Anne (saygılı)'],
+        ['父', 'フ (fu)', 'ちち (chichi)', 'Baba', 4, 'お父さん (おとうさん) — Baba (saygılı)'],
+        ['友', 'ユウ (yū)', 'とも (tomo)', 'Arkadaş', 4, '友達 (ともだち) — Arkadaş'],
+        ['目', 'モク (moku)', 'め (me)', 'Göz', 5, '目薬 (めぐすり) — Göz damlası'],
+        ['耳', 'ジ (ji)', 'みみ (mimi)', 'Kulak', 6, '耳が痛い (みみがいたい) — Kulağım ağrıyor'],
+        ['口', 'コウ (kō), ク (ku)', 'くち (kuchi)', 'Ağız, Giriş', 3, '入口 (いりぐち) — Giriş kapısı'],
+        ['手', 'シュ (shu)', 'て (te)', 'El', 4, '手紙 (てがみ) — Mektup'],
+        ['足', 'ソク (soku)', 'あし (ashi), た.りる (tariru)', 'Ayak, Bacak, Yetmek', 7, '足りる (たりる) — Yeterli olmak'],
+        ['山', 'サン (san)', 'やま (yama)', 'Dağ', 3, '富士山 (ふじさん) — Fuji Dağı'],
+        ['川', 'セン (sen)', 'かわ (kawa)', 'Nehir, Akarsu', 3, '川口 (かわぐち) — Nehir ağzı'],
+        ['田', 'デン (den)', 'た (ta)', 'Pirinç Tarlası', 5, '田中 (たなか) — Tanaka (Soyadı)'],
+        ['天', 'テン (ten)', 'あま (ama)', 'Gökyüzü, Cennet', 4, '天気 (てんき) — Hava durumu'],
+        ['気', 'キ (ki), ケ (ke)', 'いき (iki)', 'Ruh, Enerji, Hava', 6, '元気 (げんき) — Sağlıklı, enerjik'],
+        ['雨', 'ウ (u)', 'あめ (ame)', 'Yağmur', 8, '雨が降る (あめがふる) — Yağmur yağmak'],
+        ['花', 'カ (ka)', 'はな (hana)', 'Çiçek', 7, '花見 (はなみ) — Kiraz çiçeği seyri'],
+        ['国', 'コク (koku)', 'くに (kuni)', 'Ülke', 8, '外国 (がいこく) — Yabancı ülke'],
+        ['外', 'ガイ (gai), ゲ (ge)', 'そと (soto), ほか (hoka)', 'Dış, Dışarı', 5, '外国人 (がいこくじん) — Yabancı uyruklu'],
+        ['中', 'チュウ (chū)', 'なか (naka)', 'İç, Orta', 4, '中国 (ちゅうごく) — Çin'],
+        ['上', 'ジョウ (jō)', 'うえ (ue), あ.がる (agaru)', 'Üst, Yukarı', 3, '机の上 (つくえのうえ) — Masanın üstü'],
+        ['下', 'カ (ka), ゲ (ge)', 'した (shita), さ.がる (sagaru)', 'Alt, Aşağı', 3, '地下鉄 (ちかてつ) — Metro'],
+        ['左', 'サ (sa)', 'ひだり (hidari)', 'Sol', 5, '左側 (ひだりがわ) — Sol taraf'],
+        ['右', 'ウ (u), ユウ (yū)', 'みぎ (migi)', 'Sağ', 5, '右手 (みぎて) — Sağ el'],
+        ['前', 'ゼン (zen)', 'まえ (mae)', 'Ön, Önce', 9, '名前 (なまえ) — İsim'],
+        ['後', 'ゴ (go), コウ (kō)', 'うし.ろ (ushiro), あと (ato)', 'Arka, Sonra', 9, '午後 (ごご) — Öğleden sonra'],
+        ['駅', 'エキ (eki)', '—', 'Tren İstasyonu', 14, '東京駅 (とうきょうえき) — Tokyo İstasyonu'],
+        ['店', 'テン (ten)', 'みせ (mise)', 'Dükkan, Mağaza', 8, '喫茶店 (きっさてん) — Kafe'],
+        ['校', 'コウ (kō)', '—', 'Okul', 10, '学校 (がっこう) — Okul'],
+        ['見', 'ケン (ken)', 'み.る (miru)', 'Görmek, Bakmak', 7, '見学 (けんがく) — İnceleme gezisi'],
+        ['聞', 'ブン (bun), モン (mon)', 'き.く (kiku)', 'Duymak, Sormak', 14, '新聞 (しんぶん) — Gazete'],
+        ['行', 'コウ (kō), ギョウ (gyō)', 'い.く (iku), おこな.う', 'Gitmek, Satır', 6, '銀行 (ぎんこう) — Banka'],
+        ['食', 'ショク (shoku)', 'た.べる (taberu)', 'Yemek, Yiyecek', 9, '食堂 (しょくどう) — Yemekhane'],
+        ['飲', 'イン (in)', 'の.む (nomu)', 'İçmek', 12, '飲み物 (のみもの) — İçecek'],
+        ['買', 'バイ (bai)', 'か.う (kau)', 'Satın Almak', 12, '買い物 (かいもの) — Alışveriş'],
+        ['読', 'ドク (doku)', 'よ.む (yomu)', 'Okumak', 14, '読書 (どくしょ) — Kitap okuma'],
+        ['書', 'ショ (sho)', 'か.く (kaku)', 'Yazmak, Kitap', 10, '辞書 (じしょ) — Sözlük'],
+        ['話', 'ワ (wa)', 'はな.す (hanasu), はなし', 'Konuşmak, Hikaye', 13, '電話 (でんわ) — Telefon'],
+        ['大', 'ダイ (dai), タイ (tai)', 'おお.きい (ōkii)', 'Büyük', 3, '大学 (だいがく) — Üniversite'],
+        ['小', 'ショウ (shō)', 'ちい.さい (chiisai)', 'Küçük', 3, '小学校 (しょうがっこう) — İlkokul'],
+        ['新', 'シン (shin)', 'あたら.しい (atarashii)', 'Yeni', 13, '新年 (しんねん) — Yeni yıl'],
+        ['古', 'コ (ko)', 'ふる.い (furui)', 'Eski', 5, '古着 (ふるぎ) — İkinci el kıyafet'],
+        ['高', 'コウ (kō)', 'たか.い (takai)', 'Yüksek, Pahalı', 10, '高校 (こうこう) — Lise'],
+        ['安', 'アン (an)', 'やす.い (yasui)', 'Ucuz, Huzurlu, Güvenli', 6, '安心 (あんしん) — İç huzuru'],
+        ['長', 'チョウ (chō)', 'なが.い (nagai)', 'Uzun, Lider', 8, '社長 (しゃちょう) — Şirket müdürü'],
+        ['多', 'タ (ta)', 'おお.い (ōi)', 'Çok, Fazla', 6, '多分 (たぶん) — Muhtemelen'],
+        ['少', 'ショウ (shō)', 'すく.ない (sukunai), すこ.し', 'Az, Biraz', 4, '少し (すこし) — Biraz'],
+        ['白', 'ハク (haku)', 'しろ.い (shiroi)', 'Beyaz', 5, '白い紙 (しろいかみ) — Beyaz kağıt'],
+        ['黒', 'コク (koku)', 'くろ.い (kuroi)', 'Siyah', 11, '黒板 (こくばん) — Kara tahta'],
+        ['赤', 'セキ (seki)', 'あか.い (akai)', 'Kırmızı', 7, '赤ちゃん (あかちゃん) — Bebek'],
+        ['青', 'セイ (sei)', 'あお.い (aoi)', 'Mavi', 8, '青年 (せいねん) — Genç']
+      ];
 
-      // --- 10 VERB CONJUGATION CARDS ---
-      {
-        id: 'v1',
-        type: 'verb',
-        category: 'Fiiller & Çekimler',
-        verbDict: '食べる',
-        verbReading: 'たべる (taberu)',
-        verbGroup: 'Ichidan (Ru-fiili)',
-        meaning: 'Yemek yemek',
-        conjugations: {
-          masu: '食べます (tabemasu)',
-          nai: '食べない (tabenai)',
-          ta: '食べた (tabeta)',
-          te: '食べて (tabete)',
-          potential: '食べられる (taberareru)'
-        },
-        example: '朝ごはんを食べました。(Asagohan o tabemashita.) - Kahvaltı yaptım.',
-        status: 'new'
-      },
-      {
-        id: 'v2',
-        type: 'verb',
-        category: 'Fiiller & Çekimler',
-        verbDict: '見る',
-        verbReading: 'みる (miru)',
-        verbGroup: 'Ichidan (Ru-fiili)',
-        meaning: 'Görmek, Bakmak, İzlemek',
-        conjugations: {
-          masu: '見ます (mimasu)',
-          nai: '見ない (minai)',
-          ta: '見た (mita)',
-          te: '見て (mite)',
-          potential: '見られる (mirareru)'
-        },
-        example: '週末に映画を見ます。(Shūmatsu ni eiga o mimasu.) - Hafta sonu film izlerim.',
-        status: 'new'
-      },
-      {
-        id: 'v3',
-        type: 'verb',
-        category: 'Fiiller & Çekimler',
-        verbDict: '行く',
-        verbReading: 'いく (iku)',
-        verbGroup: 'Godan (U-fiili)',
-        meaning: 'Gitmek',
-        conjugations: {
-          masu: '行きます (ikimasu)',
-          nai: '行かない (ikanai)',
-          ta: '行った (itta) *İstisna',
-          te: '行って (itte) *İstisna',
-          potential: '行ける (ikeru)'
-        },
-        example: '明日東京に行きます。(Ashita Tōkyō ni ikimasu.) - Yarın Tokyo\'ya gideceğim.',
-        status: 'new'
-      },
-      {
-        id: 'v4',
-        type: 'verb',
-        category: 'Fiiller & Çekimler',
-        verbDict: '飲む',
-        verbReading: 'のむ (nomu)',
-        verbGroup: 'Godan (U-fiili)',
-        meaning: 'İçmek',
-        conjugations: {
-          masu: '飲みます (nomimasu)',
-          nai: '飲まない (nomanai)',
-          ta: '飲んだ (nonda)',
-          te: '飲んで (nonde)',
-          potential: '飲める (nomeru)'
-        },
-        example: '毎朝コーヒーを飲みます。(Maiasa kōhī o nomimasu.) - Her sabah kahve içerim.',
-        status: 'new'
-      },
-      {
-        id: 'v5',
-        type: 'verb',
-        category: 'Fiiller & Çekimler',
-        verbDict: '話す',
-        verbReading: 'はなす (hanasu)',
-        verbGroup: 'Godan (U-fiili)',
-        meaning: 'Konuşmak',
-        conjugations: {
-          masu: '話します (hanashimasu)',
-          nai: '話さない (hanasanai)',
-          ta: '話した (hanashita)',
-          te: '話して (hanashite)',
-          potential: '話せる (hanaseru)'
-        },
-        example: '日本語が少し話せます。(Nihongo ga sukoshi hanasemasu.) - Biraz Japonca konuşabilirim.',
-        status: 'new'
-      },
-      {
-        id: 'v6',
-        type: 'verb',
-        category: 'Fiiller & Çekimler',
-        verbDict: '書く',
-        verbReading: 'かく (kaku)',
-        verbGroup: 'Godan (U-fiili)',
-        meaning: 'Yazmak',
-        conjugations: {
-          masu: '書きます (kakimasu)',
-          nai: '書かない (kakanai)',
-          ta: '書いた (kaita)',
-          te: '書いて (kaite)',
-          potential: '書ける (kakeru)'
-        },
-        example: 'ノートに漢字を書きます。(Nōto ni kanji o kakimasu.) - Deftere kanji yazarım.',
-        status: 'new'
-      },
-      {
-        id: 'v7',
-        type: 'verb',
-        category: 'Fiiller & Çekimler',
-        verbDict: '買う',
-        verbReading: 'かう (kau)',
-        verbGroup: 'Godan (U-fiili)',
-        meaning: 'Satın almak',
-        conjugations: {
-          masu: '買います (kaimasu)',
-          nai: '買わない (kawanai)',
-          ta: '買った (katta)',
-          te: '買って (katte)',
-          potential: '買える (kaeru)'
-        },
-        example: '駅で切符を買いました。(Eki de kippu o kaimashita.) - İstasyonda bilet aldım.',
-        status: 'new'
-      },
-      {
-        id: 'v8',
-        type: 'verb',
-        category: 'Fiiller & Çekimler',
-        verbDict: '待つ',
-        verbReading: 'まつ (matsu)',
-        verbGroup: 'Godan (U-fiili)',
-        meaning: 'Beklemek',
-        conjugations: {
-          masu: '待ちます (machimasu)',
-          nai: '待たない (matanai)',
-          ta: '待った (matta)',
-          te: '待って (matte)',
-          potential: '待てる (materu)'
-        },
-        example: 'ちょっと待ってください。(Chotto matte kudasai.) - Lütfen biraz bekleyin.',
-        status: 'new'
-      },
-      {
-        id: 'v9',
-        type: 'verb',
-        category: 'Fiiller & Çekimler',
-        verbDict: 'する',
-        verbReading: 'する (suru)',
-        verbGroup: 'Düzensiz (Irregular)',
-        meaning: 'Yapmak, Etmek',
-        conjugations: {
-          masu: 'します (shimasu)',
-          nai: 'しない (shinai)',
-          ta: 'した (shita)',
-          te: 'して (shite)',
-          potential: 'できる (dekiru)'
-        },
-        example: '毎日勉強します。(Mainichi benkyō shimasu.) - Her gün ders çalışırım.',
-        status: 'new'
-      },
-      {
-        id: 'v10',
-        type: 'verb',
-        category: 'Fiiller & Çekimler',
-        verbDict: '来る',
-        verbReading: 'くる (kuru)',
-        verbGroup: 'Düzensiz (Irregular)',
-        meaning: 'Gelmek',
-        conjugations: {
-          masu: '来ます (kimasu)',
-          nai: '来ない (konai)',
-          ta: '来た (kita)',
-          te: '来て (kite)',
-          potential: '来られる (korareru)'
-        },
-        example: '友達が家に来ます。(Tomodachi ga ie ni kimasu.) - Arkadaşım eve gelecek.',
-        status: 'new'
-      }
-    ];
+      // [front, onyomi, kunyomi, meaning, strokes, example]
+      const n4KanjiRaw = [
+        ['電', 'デン (den)', '—', 'Elektrik', 13, '電車 (でんしゃ) — Tren'],
+        ['車', 'シャ (sha)', 'くるま (kuruma)', 'Araba, Araç', 7, '自転車 (じてんしゃ) — Bisiklet'],
+        ['道', 'ドウ (dō)', 'みち (michi)', 'Yol, Yöntem', 12, '北海道 (ほっかいどう) — Hokkaido'],
+        ['通', 'ツウ (tsū)', 'とお.る (tōru), かよ.う', 'Geçmek, Gidip Gelmek', 10, '通勤 (つうきん) — İşe gidiş geliş'],
+        ['歩', 'ホ (ho), ブ (bu)', 'ある.く (aruku)', 'Yürümek, Adım', 8, '散歩 (さんぽ) — Yürüyüş'],
+        ['走', 'ソウ (sō)', 'はし.る (hashiru)', 'Koşmak', 7, '走者 (そうしゃ) — Koşucu'],
+        ['止', 'シ (shi)', 'と.まる (tomaru)', 'Durmak, Durdurmak', 4, '中止 (ちゅうし) — İptal'],
+        ['発', 'ハツ (hatsu), ホツ (hotsu)', '—', 'Kalkış, Yaymak, Başlamak', 9, '出発 (しゅっぱつ) — Hareket, kalkış'],
+        ['着', 'チャク (chaku)', 'き.る (kiru), つ.く (tsuku)', 'Varmak, Giymek', 12, '到着 (とうちゃく) — Varış'],
+        ['乗', 'ジョウ (jō)', 'の.る (noru)', 'Binmek (Araca)', 9, '乗り場 (のりば) — Biniş peronu'],
+        ['降', 'コウ (kō)', 'お.りる (oriru), ふ.る (furu)', 'İnmek, Yağmak', 10, '降車 (こうしゃ) — Araçtan iniş'],
+        ['運', 'ウン (un)', 'はこ.ぶ (hakobu)', 'Taşımak, Şans', 12, '運動 (うんどう) — Egzersiz, spor'],
+        ['転', 'テン (ten)', 'ころ.ぶ (korobu)', 'Dönmek, Yuvarlanmak', 11, '運転 (うんてん) — Araba sürme'],
+        ['旅', 'リョ (ryo)', 'たび (tabi)', 'Seyahat, Yolculuk', 10, '旅行 (りょこう) — Seyahat'],
+        ['館', 'カン (kan)', 'やかた (yakata)', 'Bina, Salon, Müze', 16, '図書館 (としょかん) — Kütüphane'],
+        ['院', 'イン (in)', '—', 'Kurum, Hastane', 10, '病院 (びょういん) — Hastane'],
+        ['場', 'ジョウ (jō)', 'ば (ba)', 'Yer, Mekan, Alan', 12, '場所 (ばしょ) — Konum, yer'],
+        ['所', 'ショ (sho)', 'ところ (tokoro)', 'Yer, Adres', 8, '住所 (じゅうしょ) — Adres'],
+        ['町', 'チョウ (chō)', 'まち (machi)', 'Kasaba, Mahalle', 7, '下町 (したまち) — Eski şehir merkezi'],
+        ['村', 'ソン (son)', 'むら (mura)', 'Köy', 7, '村人 (むらびと) — Köylü'],
+        ['市', 'シ (shi)', 'いち (ichi)', 'Şehir, Pazar', 5, '市長 (しちょう) — Belediye başkanı'],
+        ['京', 'キョウ (kyō), ケイ (kei)', 'みやこ (miyako)', 'Başkent', 8, '京都 (きょうと) — Kyoto'],
+        ['都', 'ト (to), ツ (tsu)', 'みやこ (miyako)', 'Metropol, Başkent', 11, '都合 (つごう) — Uygunluk, durum'],
+        ['仕', 'シ (shi)', 'つか.える (tsukaeru)', 'Hizmet Etmek, Yapmak', 5, '仕事 (しごと) — İş, meslek'],
+        ['事', 'ジ (ji)', 'こと (koto)', 'Olay, Şey, İş', 8, '食事 (しょくじ) — Yemek, öğün'],
+        ['働', 'ドウ (dō)', 'はたら.く (hataraku)', 'Çalışmak (İş)', 13, '労働 (ろうどう) — Emek, iş gücü'],
+        ['勉', 'ベン (ben)', 'つと.める (tsutomeru)', 'Çaba Göstermek', 10, '勉強 (べんきょう) — Ders çalışma'],
+        ['強', 'キョウ (kyō), ゴウ (gō)', 'つよ.い (tsuyoi)', 'Güçlü, Zorlamak', 11, '強い (つよい) — Güçlü'],
+        ['習', 'シュウ (shū)', 'なら.う (narau)', 'Öğrenmek, Alışmak', 11, '練習 (れんしゅう) — Pratik, alıştırma'],
+        ['教', 'キョウ (kyō)', 'おし.える (oshieru)', 'Öğretmek', 11, '教室 (きょうしつ) — Sınıf'],
+        ['試', 'シ (shi)', 'こころ.みる (kokoromiru), ため.す', 'Denemek, Test', 13, '試合 (しあい) — Maç, müsabaka'],
+        ['験', 'ケン (ken)', '—', 'Sınav, Deney', 18, '試験 (しけん) — Sınav'],
+        ['質', 'シツ (shitsu), シチ (shichi)', 'たち (tachi)', 'Kalite, Nitelik, Soru', 15, '質問 (しつもん) — Soru'],
+        ['問', 'モン (mon)', 'と.う (tou)', 'Soru, Problem', 11, '問題 (もんだい) — Problem, soru'],
+        ['答', 'トウ (tō)', 'こた.える (kotaeru)', 'Cevap, Yanıtlamak', 12, '答え (こたえ) — Cevap'],
+        ['題', 'ダイ (dai)', '—', 'Konu, Başlık, Soru', 18, '宿題 (しゅくだい) — Ev ödevi'],
+        ['意', 'イ (i)', '—', 'Fikir, Niyet, Anlam', 13, '意見 (いけん) — Görüş, fikir'],
+        ['味', 'ミ (mi)', 'あじ (aji)', 'Tat, Lezzet, Anlam', 8, '意味 (いみ) — Anlam'],
+        ['漢', 'カン (kan)', '—', 'Çin, Han', 13, '漢字 (かんじ) — Kanji'],
+        ['字', 'ジ (ji)', 'あざ (aza)', 'Karakter, Harf', 6, 'ローマ字 (ろーまじ) — Latin alfabesi'],
+        ['文', 'ブン (bun), モン (mon)', 'ふみ (fumi)', 'Cümle, Edebiyat', 4, '作文 (さくぶん) — Kompozisyon'],
+        ['紙', 'シ (shi)', 'かみ (kami)', 'Kağıt', 10, '手紙 (てがみ) — Mektup'],
+        ['映', 'エイ (ei)', 'うつ.る (utsuru)', 'Yansıtmak, Film', 9, '映画 (えいが) — Sinema filmi'],
+        ['画', 'ガ (ga), カク (kaku)', '—', 'Resim, Çizim, Plan', 8, '計画 (けいかく) — Plan'],
+        ['音', 'オン (on), イン (in)', 'おと (oto), ね (ne)', 'Ses', 9, '音楽 (おんがく) — Müzik'],
+        ['楽', 'ガク (gaku), ラク (raku)', 'たの.しい (tanoshii)', 'Eğlenceli, Müzik, Rahat', 13, '楽しい (たのしい) — Eğlenceli'],
+        ['歌', 'カ (ka)', 'うた (uta), うた.う (utau)', 'Şarkı, Şarkı Söylemek', 14, '歌手 (かしゅ) — Şarkıcı'],
+        ['写', 'シャ (sha)', 'うつ.す (utsusu)', 'Kopyalamak, Fotoğraf', 5, '写真 (しゃしん) — Fotoğraf'],
+        ['真', 'シン (shin)', 'ま (ma)', 'Gerçek, Hakiki', 10, '真ん中 (まんなか) — Tam orta'],
+        ['家', 'カ (ka), ケ (ke)', 'いえ (ie), や (ya)', 'Ev, Aile', 10, '家族 (かぞく) — Aile'],
+        ['族', 'ゾク (zoku)', '—', 'Aile, Kabile, Grup', 11, '水族館 (すいぞくかん) — Akvaryum'],
+        ['親', 'シン (shin)', 'おや (oya), した.しい', 'Ebeveyn, Yakın', 16, '親切 (しんせつ) — Nazik, yardımsever'],
+        ['兄', 'ケイ (kei), キョウ (kyō)', 'あに (ani)', 'Ağabey', 5, 'お兄さん (おにいさん) — Ağabey (saygılı)'],
+        ['姉', 'シ (shi)', 'あね (ane)', 'Abla', 8, 'お姉さん (おねえさん) — Abla (saygılı)'],
+        ['弟', 'テイ (tei), ダイ (dai)', 'おとうと (otōto)', 'Erkek Kardeş', 7, '兄弟 (きょうだい) — Kardeşler'],
+        ['妹', 'マイ (mai)', 'いもうと (imōto)', 'Kız Kardeş', 8, '姉妹 (しまい) — Kız kardeşler'],
+        ['自', 'ジ (ji), シ (shi)', 'みずか.ら (mizukara)', 'Kendi', 6, '自分 (じぶん) — Kendim'],
+        ['心', 'シン (shin)', 'こころ (kokoro)', 'Kalp, Zihin, Ruh', 4, '心配 (しんぱい) — Endişe'],
+        ['思', 'シ (shi)', 'おも.う (omou)', 'Düşünmek, Hissetmek', 9, '思い出す (おもいだす) — Hatırlamak'],
+        ['知', 'チ (chi)', 'し.る (shiru)', 'Bilmek', 8, '知り合い (しりあい) — Tanıdık'],
+        ['考', 'コウ (kō)', 'かんが.える (kangaeru)', 'Düşünmek, Tartmak', 6, '考え方 (かんがえかた) — Düşünce tarzı'],
+        ['感', 'カン (kan)', '—', 'His, Duygu', 13, '感謝 (かんしゃ) — Teşekkür, minnet'],
+        ['急', 'キュウ (kyū)', 'いそ.ぐ (isogu)', 'Acele Etmek, Ani', 9, '急行 (きゅうこう) — Ekspres tren'],
+        ['悪', 'アク (aku)', 'わる.い (warui)', 'Kötü', 11, '悪い (わるい) — Kötü'],
+        ['良', 'リョウ (ryō)', 'よ.い (yoi)', 'İyi', 7, '良い天気 (よいてんき) — Güzel hava'],
+        ['正', 'セイ (sei), ショウ (shō)', 'ただ.しい (tadashii)', 'Doğru, Adil', 5, 'お正月 (おしょうがつ) — Yılbaşı'],
+        ['同', 'ドウ (dō)', 'おな.じ (onaji)', 'Aynı', 6, '同じ (おなじ) — Aynı'],
+        ['明', 'メイ (mei), ミョウ (myō)', 'あか.るい (akarui)', 'Parlak, Aydınlık, Açık', 8, '説明 (せつめい) — Açıklama'],
+        ['暗', 'アン (an)', 'くら.い (kurai)', 'Karanlık', 13, '暗い (くらい) — Karanlık'],
+        ['広', 'コウ (kō)', 'ひろ.い (hiroi)', 'Geniş, Ferah', 5, '広場 (ひろば) — Meydan'],
+        ['重', 'ジュウ (jū), チョウ (chō)', 'おも.い (omoi), かさ.ねる', 'Ağır, Önemli', 9, '重い (おもい) — Ağır'],
+        ['軽', 'ケイ (kei)', 'かる.い (karui)', 'Hafif', 12, '軽い (かるい) — Hafif'],
+        ['近', 'キン (kin)', 'ちか.い (chikai)', 'Yakın', 7, '最近 (さいきん) — Son zamanlarda'],
+        ['遠', 'エン (en)', 'とお.い (tōi)', 'Uzak', 13, '遠い (とおい) — Uzak'],
+        ['早', 'ソウ (sō)', 'はや.い (hayai)', 'Erken, Hızlı', 6, '早起き (はやおき) — Erken kalkma'],
+        ['遅', 'チ (chi)', 'おく.れる (okureru), おそ.い', 'Geç, Yavaş', 12, '遅刻 (ちこく) — Geç kalma'],
+        ['暑', 'ショ (sho)', 'あつ.い (atsui)', 'Sıcak (Hava)', 12, '暑い (あつい) — Sıcak'],
+        ['寒', 'カン (kan)', 'さむ.い (samui)', 'Soğuk (Hava)', 12, '寒い (さむい) — Soğuk'],
+        ['肉', 'ニク (niku)', '—', 'Et', 6, '牛肉 (ぎゅうにく) — Sığır eti'],
+        ['魚', 'ギョ (gyo)', 'さかな (sakana), うお (uo)', 'Balık', 11, '魚屋 (さかなや) — Balıkçı'],
+        ['菜', 'サイ (sai)', 'な (na)', 'Sebze, Yeşillik', 11, '野菜 (やさい) — Sebze'],
+        ['茶', 'チャ (cha), サ (sa)', '—', 'Çay', 9, 'お茶 (おちゃ) — Yeşil çay'],
+        ['飯', 'ハン (han)', 'めし (meshi)', 'Pişmiş Pirinç, Yemek', 12, '朝ご飯 (あさごはん) — Kahvaltı'],
+        ['料', 'リョウ (ryō)', '—', 'Malzeme, Ücret', 10, '料理 (りょうり) — Yemek pişirme'],
+        ['理', 'リ (ri)', '—', 'Mantık, Sebep, Düzen', 11, '無理 (むり) — İmkansız, aşırı'],
+        ['朝', 'チョウ (chō)', 'あさ (asa)', 'Sabah', 12, '毎朝 (まいあさ) — Her sabah'],
+        ['昼', 'チュウ (chū)', 'ひる (hiru)', 'Öğle, Gündüz', 9, '昼休み (ひるやすみ) — Öğle molası'],
+        ['夜', 'ヤ (ya)', 'よる (yoru), よ (yo)', 'Gece', 8, '今夜 (こんや) — Bu gece'],
+        ['曜', 'ヨウ (yō)', '—', 'Haftanın Günü', 18, '何曜日 (なんようび) — Haftanın hangi günü'],
+        ['春', 'シュン (shun)', 'はる (haru)', 'İlkbahar', 9, '春休み (はるやすみ) — Bahar tatili'],
+        ['夏', 'カ (ka)', 'なつ (natsu)', 'Yaz', 10, '夏休み (なつやすみ) — Yaz tatili'],
+        ['秋', 'シュウ (shū)', 'あき (aki)', 'Sonbahar', 9, '秋風 (あきかぜ) — Sonbahar rüzgarı'],
+        ['冬', 'トウ (tō)', 'ふゆ (fuyu)', 'Kış', 5, '冬休み (ふゆやすみ) — Kış tatili'],
+        ['海', 'カイ (kai)', 'うみ (umi)', 'Deniz, Okyanus', 9, '海外 (かいがい) — Yurt dışı'],
+        ['空', 'クウ (kū)', 'そら (sora), あ.く (aku)', 'Gökyüzü, Boş', 8, '空港 (くうこう) — Havalimanı'],
+        ['風', 'フウ (fū)', 'かぜ (kaze)', 'Rüzgar, Tarz', 9, '台風 (たいふう) — Tayfun'],
+        ['雪', 'セツ (setsu)', 'ゆき (yuki)', 'Kar', 11, '雪だるま (ゆきだるま) — Kardan adam'],
+        ['雲', 'ウン (un)', 'くも (kumo)', 'Bulut', 12, '雨雲 (あまぐも) — Yağmur bulutu'],
+        ['犬', 'ケン (ken)', 'いぬ (inu)', 'Köpek', 4, '子犬 (こいぬ) — Yavru köpek'],
+        ['鳥', 'チョウ (chō)', 'とり (tori)', 'Kuş', 11, '焼き鳥 (やきとり) — Tavuk şiş']
+      ];
 
-    // App State
+      // [front, reading, meaning, group, masu, nai, ta, nakatta, te, potential, example]
+      const n5VerbsRaw = [
+        ['食べる', 'たべる (taberu)', 'Yemek yemek', 'Ichidan (る-fiil)', '食べます', '食べない', '食べた', '食べなかった', '食べて', '食べられる', '朝ごはんを食べます。— Kahvaltı yaparım.'],
+        ['飲む', 'のむ (nomu)', 'İçmek', 'Godan (う-fiil)', '飲みます', '飲まない', '飲んだ', '飲まなかった', '飲んで', '飲める', 'お茶を飲みます。— Çay içerim.'],
+        ['行く', 'いく (iku)', 'Gitmek', 'Godan (う-fiil)', '行きます', '行かない', '行った', '行かなかった', '行って', '行ける', '学校に行きます。— Okula giderim.'],
+        ['来る', 'くる (kuru)', 'Gelmek', 'Düzensiz', '来ます', '来ない', '来た', '来なかった', '来て', '来られる', '友達が来ます。— Arkadaşım geliyor.'],
+        ['帰る', 'かえる (kaeru)', 'Eve / Ülkeye dönmek', 'Godan (う-fiil)', '帰ります', '帰らない', '帰った', '帰らなかった', '帰って', '帰れる', 'うちへ帰ります。— Eve dönüyorum.'],
+        ['見る', 'みる (miru)', 'Görmek, Bakmak, İzlemek', 'Ichidan (る-fiil)', '見ます', '見ない', '見た', '見なかった', '見て', '見られる', '映画を見ます。— Film izlerim.'],
+        ['聞く', 'きく (kiku)', 'Dinlemek, Duymak, Sormak', 'Godan (う-fiil)', '聞きます', '聞かない', '聞いた', '聞かなかった', '聞いて', '聞ける', '音楽を聞きます。— Müzik dinlerim.'],
+        ['読む', 'よむ (yomu)', 'Okumak', 'Godan (う-fiil)', '読みます', '読まない', '読んだ', '読まなかった', '読んで', '読める', '本を読みます。— Kitap okurum.'],
+        ['書く', 'かく (kaku)', 'Yazmak', 'Godan (う-fiil)', '書きます', '書かない', '書いた', '書かなかった', '書いて', '書ける', '手紙を書きます。— Mektup yazarım.'],
+        ['話す', 'はなす (hanasu)', 'Konuşmak', 'Godan (う-fiil)', '話します', '話さない', '話した', '話さなかった', '話して', '話せる', '日本語を話します。— Japonca konuşurum.'],
+        ['買う', 'かう (kau)', 'Satın almak', 'Godan (う-fiil)', '買います', '買わない', '買った', '買わなかった', '買って', '買える', 'パンを買います。— Ekmek alırım.'],
+        ['作る', 'つくる (tsukuru)', 'Yapmak, Üretmek, Pişirmek', 'Godan (う-fiil)', '作ります', '作らない', '作った', '作らなかった', '作って', '作れる', '料理を作ります。— Yemek yaparım.'],
+        ['使う', 'つかう (tsukau)', 'Kullanmak', 'Godan (う-fiil)', '使います', '使わない', '使った', '使わなかった', '使って', '使える', 'パソコンを使います。— Bilgisayar kullanırım.'],
+        ['寝る', 'ねる (neru)', 'Uyumak, Yatmak', 'Ichidan (る-fiil)', '寝ます', '寝ない', '寝た', '寝なかった', '寝て', '寝られる', '十一時に寝ます。— Saat on birde uyurum.'],
+        ['起きる', 'おきる (okiru)', 'Uyanmak, Kalkmak', 'Ichidan (る-fiil)', '起きます', '起きない', '起きた', '起きなかった', '起きて', '起きられる', '七時に起きます。— Saat yedide kalkarım.'],
+        ['勉強する', 'べんきょうする (benkyō suru)', 'Ders çalışmak', 'Düzensiz', '勉強します', '勉強しない', '勉強した', '勉強しなかった', '勉強して', '勉強できる', '毎日勉強します。— Her gün çalışırım.'],
+        ['働く', 'はたらく (hataraku)', 'Çalışmak (İş)', 'Godan (う-fiil)', '働きます', '働かない', '働いた', '働かなかった', '働いて', '働ける', '会社で働きます。— Şirkette çalışırım.'],
+        ['休む', 'やすむ (yasumu)', 'Dinlenmek, İzin almak', 'Godan (う-fiil)', '休みます', '休まない', '休んだ', '休まなかった', '休んで', '休める', '今日は休みます。— Bugün dinleneceğim.'],
+        ['会う', 'あう (au)', 'Buluşmak, Karşılaşmak', 'Godan (う-fiil)', '会います', '会わない', '会った', '会わなかった', '会って', '会える', '駅で友達に会います。— İstasyonda arkadaşımla buluşurum.'],
+        ['待つ', 'まつ (matsu)', 'Beklemek', 'Godan (う-fiil)', '待ちます', '待たない', '待った', '待たなかった', '待って', '待てる', 'ちょっと待ってください。— Lütfen biraz bekleyin.'],
+        ['乗る', 'のる (noru)', 'Binmek (Tren, Otobüs)', 'Godan (う-fiil)', '乗ります', '乗らない', '乗った', '乗らなかった', '乗って', '乗れる', '電車に乗ります。— Trene binerim.'],
+        ['降りる', 'おりる (oriru)', 'İnmek (Araçtan)', 'Ichidan (る-fiil)', '降ります', '降りない', '降りた', '降りなかった', '降りて', '降りられる', '次の駅で降ります。— Sonraki istasyonda ineceğim.'],
+        ['入る', 'はいる (hairu)', 'İçeri girmek', 'Godan (う-fiil)', '入ります', '入らない', '入った', '入らなかった', '入って', '入れる', '部屋に入ります。— Odaya girerim.'],
+        ['出る', 'でる (deru)', 'Dışarı çıkmak, Ayrılmak', 'Ichidan (る-fiil)', '出ます', '出ない', '出た', '出なかった', '出て', '出られる', '家を出ます。— Evden çıkarım.'],
+        ['開ける', 'あける (akeru)', 'Açmak (Kapı, Pencere)', 'Ichidan (る-fiil)', '開けます', '開けない', '開けた', '開けなかった', '開けて', '開けられる', '窓を開けます。— Pencereyi açarım.'],
+        ['閉める', 'しめる (shimeru)', 'Kapatmak (Kapı, Pencere)', 'Ichidan (る-fiil)', '閉めます', '閉めない', '閉めた', '閉めなかった', '閉めて', '閉められる', 'ドアを閉めます。— Kapıyı kapatırım.'],
+        ['教える', 'おしえる (oshieru)', 'Öğretmek, Söylemek', 'Ichidan (る-fiil)', '教えます', '教えない', '教えた', '教えなかった', '教えて', '教えられる', '住所を教えます。— Adresi söylerim.'],
+        ['習う', 'ならう (narau)', 'Öğrenmek (Birinden)', 'Godan (う-fiil)', '習います', '習わない', '習った', '習わなかった', '習って', '習える', '日本語を習います。— Japonca öğrenirim.'],
+        ['遊ぶ', 'あそぶ (asobu)', 'Oynamak, Eğlenmek', 'Godan (う-fiil)', '遊びます', '遊ばない', '遊んだ', '遊ばなかった', '遊んで', '遊べる', '公園で遊びます。— Parkta oynarım.'],
+        ['泳ぐ', 'およぐ (oyogu)', 'Yüzmek', 'Godan (う-fiil)', '泳ぎます', '泳がない', '泳いだ', '泳がなかった', '泳いで', '泳げる', '海で泳ぎます。— Denizde yüzerim.']
+      ];
+
+      // [front, reading, meaning, group, masu, nai, ta, nakatta, te, potential, example]
+      const n4VerbsRaw = [
+        ['始める', 'はじめる (hajimeru)', 'Başlamak, Başlatmak', 'Ichidan (る-fiil)', '始めます', '始めない', '始めた', '始めなかった', '始めて', '始められる', '勉強を始めます。— Ders çalışmaya başlarım.'],
+        ['終わる', 'おわる (owaru)', 'Bitmek, Sona ermek', 'Godan (う-fiil)', '終わります', '終わらない', '終わった', '終わらなかった', '終わって', '終われる', '仕事が終わりました。— İş bitti.'],
+        ['続ける', 'つづける (tsuzukeru)', 'Devam etmek, Sürdürmek', 'Ichidan (る-fiil)', '続けます', '続けない', '続けた', '続けなかった', '続けて', '続けられる', '練習を続けます。— Pratik yapmaya devam ederim.'],
+        ['決める', 'きめる (kimeru)', 'Karar vermek', 'Ichidan (る-fiil)', '決めます', '決めない', '決めた', '決めなかった', '決めて', '決められる', '旅行の日を決めます。— Seyahat gününe karar veririm.'],
+        ['調べる', 'しらべる (shiraberu)', 'Araştırmak, Kontrol etmek', 'Ichidan (る-fiil)', '調べます', '調べない', '調べた', '調べなかった', '調べて', '調べられる', '辞書で調べます。— Sözlükten araştırırım.'],
+        ['考える', 'かんがえる (kangaeru)', 'Düşünmek, Kafa yormak', 'Ichidan (る-fiil)', '考えます', '考えない', '考えた', '考えなかった', '考えて', '考えられる', 'よく考えます。— İyice düşünürüm.'],
+        ['思い出す', 'おもいだす (omoidasu)', 'Hatırlamak, Anımsamak', 'Godan (う-fiil)', '思い出します', '思い出さない', '思い出した', '思い出さなかった', '思い出して', '思い出せる', '名前を思い出しました。— İsmini hatırladım.'],
+        ['忘れる', 'わすれる (wasureru)', 'Unutmak', 'Ichidan (る-fiil)', '忘れます', '忘れない', '忘れた', '忘れなかった', '忘れて', '忘れられる', '傘を忘れました。— Şemsiyemi unuttum.'],
+        ['覚える', 'おぼえる (oboeru)', 'Ezberlemek, Öğrenmek', 'Ichidan (る-fiil)', '覚えます', '覚えない', '覚えた', '覚えなかった', '覚えて', '覚えられる', '漢字を覚えます。— Kanji ezberlerim.'],
+        ['準備する', 'じゅんびする (junbi suru)', 'Hazırlık yapmak', 'Düzensiz', '準備します', '準備しない', '準備した', '準備しなかった', '準備して', '準備できる', '旅行の準備をします。— Seyahat hazırlığı yaparım.'],
+        ['予約する', 'よやくする (yoyaku suru)', 'Rezervasyon yapmak', 'Düzensiz', '予約します', '予約しない', '予約した', '予約しなかった', '予約して', '予約できる', 'ホテルを予約しました。— Otel rezervasyonu yaptım.'],
+        ['説明する', 'せつめいする (setsumei suru)', 'Açıklamak, İzah etmek', 'Düzensiz', '説明します', '説明しない', '説明した', '説明しなかった', '説明して', '説明できる', '先生に説明します。— Öğretmene açıklarım.'],
+        ['相談する', 'そうだんする (sōdan suru)', 'Danışmak, Fikir almak', 'Düzensiz', '相談します', '相談しない', '相談した', '相談しなかった', '相談して', '相談できる', '友達に相談します。— Arkadaşıma danışırım.'],
+        ['連絡する', 'れんらくする (renraku suru)', 'İletişime geçmek, Haber vermek', 'Düzensiz', '連絡します', '連絡しない', '連絡した', '連絡しなかった', '連絡して', '連絡できる', '後で連絡します。— Sonra haber veririm.'],
+        ['手伝う', 'てつだう (tetsudau)', 'Yardım etmek', 'Godan (う-fiil)', '手伝います', '手伝わない', '手伝った', '手伝わなかった', '手伝って', '手伝える', '母の料理を手伝います。— Anneme yemekte yardım ederim.'],
+        ['連れて行く', 'つれていく (tsurete iku)', 'Birini bir yere götürmek', 'Godan (う-fiil)', '連れて行きます', '連れて行かない', '連れて行った', '連れて行かなかった', '連れて行って', '連れて行ける', '犬を公園に連れて行きます。— Köpeği parka götürürüm.'],
+        ['持っていく', 'もっていく (motte iku)', 'Bir şeyi alıp götürmek', 'Godan (う-fiil)', '持っていきます', '持っていかない', '持っていった', '持っていかなかった', '持っていって', '持っていける', 'お弁当を持っていきます。— Yemek kutumu yanımda götürürüm.'],
+        ['届ける', 'とどける (todokeru)', 'Teslim etmek, Ulaştırmak', 'Ichidan (る-fiil)', '届けます', '届けません', '届けた', '届けなかった', '届けて', '届けられる', '荷物を届けます。— Paketi teslim ederim.'],
+        ['送る', 'おくる (okuru)', 'Göndermek, Yollamak', 'Godan (う-fiil)', '送ります', '送らない', '送った', '送らなかった', '送って', '送れる', 'メールを送ります。— E-posta gönderirim.'],
+        ['受ける', 'うける (ukeru)', 'Sınava girmek, Almak', 'Ichidan (る-fiil)', '受けます', '受けない', '受けた', '受けなかった', '受けて', '受けられる', '試験を受けます。— Sınava girerim.'],
+        ['合格する', 'ごうかくする (gōkaku suru)', 'Sınavı geçmek, Kazanmak', 'Düzensiz', '合格します', '合格しない', '合格した', '合格しなかった', '合格して', '合格できる', 'N4に合格しました。— N4 sınavını geçtim.'],
+        ['失敗する', 'しっぱいする (shippai suru)', 'Başarısız olmak, Hata yapmak', 'Düzensiz', '失敗します', '失敗しない', '失敗した', '失敗しなかった', '失敗して', '失敗できる', '料理に失敗しました。— Yemeği tutturamadım.'],
+        ['間に合う', 'まにあう (maniau)', 'Yetişmek (Zamana)', 'Godan (う-fiil)', '間に合います', '間に合わない', '間に合った', '間に合わなかった', '間に合って', '間に合える', '電車に間に合いました。— Trene yetiştim.'],
+        ['遅れる', 'おくれる (okureru)', 'Geç kalmak, Gecikmek', 'Ichidan (る-fiil)', '遅れます', '遅れない', '遅れた', '遅れなかった', '遅れて', '遅れられる', 'バスが遅れています。— Otobüs gecikiyor.'],
+        ['乗り換える', 'のりかえる (norikaeru)', 'Aktarma yapmak', 'Ichidan (る-fiil)', '乗り換えます', '乗り換えない', '乗り換えた', '乗り換えなかった', '乗り換えて', '乗り換えられる', '新宿で乗り換えます。— Shinjuku\'da aktarma yaparım.'],
+        ['引っ越す', 'ひっこす (hikkosu)', 'Taşınmak (Ev)', 'Godan (う-fiil)', '引っ越します', '引っ越さない', '引っ越した', '引っ越さなかった', '引っ越して', '引っ越せる', '来月東京に引っ越します。— Gelecek ay Tokyo\'ya taşınacağım.'],
+        ['片付ける', 'かたづける (katazukeru)', 'Toplamak, Düzenlemek', 'Ichidan (る-fiil)', '片付けます', '片付けない', '片付けた', '片付けなかった', '片付けて', '片付けられる', '部屋を片付けます。— Odayı toplarım.'],
+        ['壊れる', 'こわれる (kowareru)', 'Kırılmak, Bozulmak', 'Ichidan (る-fiil)', '壊れます', '壊れない', '壊れた', '壊れなかった', '壊れて', '壊れられる', 'パソコンが壊れました。— Bilgisayar bozuldu.'],
+        ['直す', 'なおす (naosu)', 'Tamir etmek, Düzeltmek', 'Godan (う-fiil)', '直します', '直さない', '直した', '直さなかった', '直して', '直せる', '自転車を直します。— Bisikleti tamir ederim.'],
+        ['選ぶ', 'えらぶ (erabu)', 'Seçmek, Tercih etmek', 'Godan (う-fiil)', '選びます', '選ばない', '選んだ', '選ばなかった', '選んで', '選べる', '好きな色を選びます。— Sevdiğim rengi seçerim.']
+      ];
+
+      const cards = [];
+
+      n5KanjiRaw.forEach((item, idx) => {
+        cards.push({
+          id: `n5_k_${idx + 1}`,
+          level: 'N5',
+          category: 'N5 Kanji',
+          type: 'kanji',
+          front: item[0],
+          onyomi: item[1],
+          kunyomi: item[2],
+          meaning: item[3],
+          strokes: item[4],
+          example: item[5],
+          status: 'new'
+        });
+      });
+
+      n4KanjiRaw.forEach((item, idx) => {
+        cards.push({
+          id: `n4_k_${idx + 1}`,
+          level: 'N4',
+          category: 'N4 Kanji',
+          type: 'kanji',
+          front: item[0],
+          onyomi: item[1],
+          kunyomi: item[2],
+          meaning: item[3],
+          strokes: item[4],
+          example: item[5],
+          status: 'new'
+        });
+      });
+
+      n5VerbsRaw.forEach((item, idx) => {
+        cards.push({
+          id: `n5_v_${idx + 1}`,
+          level: 'N5',
+          category: 'N5 Fiiller',
+          type: 'verb',
+          front: item[0],
+          reading: item[1],
+          meaning: item[2],
+          group: item[3],
+          conjugations: {
+            masu: item[4],
+            nai: item[5],
+            ta: item[6],
+            nakatta: item[7],
+            te: item[8],
+            potential: item[9]
+          },
+          example: item[10],
+          status: 'new'
+        });
+      });
+
+      n4VerbsRaw.forEach((item, idx) => {
+        cards.push({
+          id: `n4_v_${idx + 1}`,
+          level: 'N4',
+          category: 'N4 Fiiller',
+          type: 'verb',
+          front: item[0],
+          reading: item[1],
+          meaning: item[2],
+          group: item[3],
+          conjugations: {
+            masu: item[4],
+            nai: item[5],
+            ta: item[6],
+            nakatta: item[7],
+            te: item[8],
+            potential: item[9]
+          },
+          example: item[10],
+          status: 'new'
+        });
+      });
+
+      return cards;
+    }
+
+    // =========================================================================
+    // STATE MANAGEMENT
+    // =========================================================================
     let deck = [];
     let categories = [];
-    let selectedCategory = 'ALL';
-    let selectedStatus = 'ALL';
-    let currentIndex = 0;
-    let isFlipped = false;
-    let currentView = 'study';
-    let formCardType = 'kanji';
+    let activeView = 'study';
 
-    // Touch Gesture Tracking
+    // Study View State
+    let studyLevel = 'ALL';
+    let studyCategory = 'ALL';
+    let studyStatus = 'ALL';
+    let studyRandomOrder = false;
+    let studyShuffledList = [];
+    let studyIndex = 0;
+    let studyFlipped = false;
+
+    // Random Flow Arena State
+    let rndLevel = 'ALL';
+    let rndType = 'ALL';
+    let rndDeck = [];
+    let rndIndex = 0;
+    let rndFlipped = false;
+    let rndStreak = 0;
+
+    // Admin Editor State
+    let editorType = 'kanji';
+
+    // Touch Tracking
     let touchStartX = 0;
     let touchStartY = 0;
 
     // =========================================================================
-    // INITIALIZATION
+    // INITIALIZATION & STORAGE
     // =========================================================================
     function init() {
       loadTheme();
-      loadData();
+      loadStorageData();
+      rebuildStudyOrder();
       renderStudyFilters();
-      updateStudyUI();
+      renderActiveCard('study');
+      drawNewRandomDeck(false);
+      setupSwipeHandlers();
       setupKeyboardShortcuts();
-      setupTouchGestures();
     }
 
     function loadTheme() {
@@ -864,10 +1143,10 @@
       localStorage.setItem(THEME_KEY, html.classList.contains('dark') ? 'dark' : 'light');
     }
 
-    function loadData() {
+    function loadStorageData() {
       try {
         const rawDeck = localStorage.getItem(STORAGE_KEY);
-        const rawCats = localStorage.getItem(CATEGORIES_KEY);
+        const rawCats = localStorage.getItem(CATS_KEY);
 
         if (rawDeck) {
           const parsed = JSON.parse(rawDeck);
@@ -875,8 +1154,10 @@
             deck = parsed;
           }
         }
+
+        // If empty or first load, populate full ~240 Jisho N5/N4 dataset
         if (deck.length === 0) {
-          deck = JSON.parse(JSON.stringify(STARTER_DECK));
+          deck = buildStarterDataset();
         }
 
         if (rawCats) {
@@ -889,532 +1170,729 @@
           categories = [...DEFAULT_CATEGORIES];
         }
 
-        // Ensure all categories present in deck exist in categories array
         deck.forEach(c => {
           if (c.category && !categories.includes(c.category)) {
             categories.push(c.category);
           }
         });
 
-        saveData();
-      } catch (e) {
-        deck = JSON.parse(JSON.stringify(STARTER_DECK));
+        saveStorageData();
+      } catch (err) {
+        deck = buildStarterDataset();
         categories = [...DEFAULT_CATEGORIES];
       }
     }
 
-    function saveData() {
+    function saveStorageData() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(deck));
-        localStorage.setItem(CATEGORIES_KEY, JSON.stringify(categories));
-      } catch (e) {
-        showToast('Depolama hatası oluştu', 'error');
+        localStorage.setItem(CATS_KEY, JSON.stringify(categories));
+      } catch (err) {
+        showToast('Depolama alanı dolu veya erişilemiyor.', 'error');
       }
     }
 
+    // Fisher-Yates Unbiased Shuffle
+    function fisherYatesShuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
     // =========================================================================
-    // NAVIGATION BETWEEN STUDY & ADMIN VIEWS
+    // NAVIGATION BETWEEN THE 4 VIEWS
     // =========================================================================
     function switchView(viewName) {
-      currentView = viewName;
-      const studyView = document.getElementById('study-view');
-      const adminView = document.getElementById('admin-view');
-      const studyBtn = document.getElementById('nav-study-btn');
-      const adminBtn = document.getElementById('nav-admin-btn');
-
-      if (viewName === 'study') {
-        studyView.classList.remove('hidden');
-        adminView.classList.add('hidden');
-
-        studyBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-indigo-600 text-white shadow-sm';
-        adminBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
-
-        renderStudyFilters();
-        updateStudyUI();
-      } else {
-        studyView.classList.add('hidden');
-        adminView.classList.remove('hidden');
-
-        adminBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-indigo-600 text-white shadow-sm';
-        studyBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
-
-        populateCategoryDropdowns();
-        document.getElementById('admin-total-badge').textContent = deck.length;
-        switchAdminTab('form');
-      }
-    }
-
-    function switchAdminTab(tabName) {
-      ['form', 'list', 'json'].forEach(t => {
-        const panel = document.getElementById(`admin-tab-${t}`);
-        const btn = document.getElementById(`tab-${t}-btn`);
-        if (t === tabName) {
-          panel.classList.remove('hidden');
-          btn.className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition';
+      activeView = viewName;
+      ['study', 'random', 'dict', 'admin'].forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        const btn = document.getElementById(`nav-${v}`);
+        if (v === viewName) {
+          el.classList.remove('hidden');
+          btn.className = 'px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-center bg-indigo-600 text-white shadow-sm';
         } else {
-          panel.classList.add('hidden');
-          btn.className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-carddark border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 transition';
+          el.classList.add('hidden');
+          btn.className = 'px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
         }
       });
 
-      if (tabName === 'list') {
-        populateCategoryDropdowns();
-        renderAdminList();
-      } else if (tabName === 'json') {
-        document.getElementById('json-textarea').value = JSON.stringify(deck, null, 2);
+      if (viewName === 'study') {
+        rebuildStudyOrder();
+        renderStudyFilters();
+        renderActiveCard('study');
+      } else if (viewName === 'random') {
+        if (rndDeck.length === 0) drawNewRandomDeck(false);
+        else renderActiveCard('random');
+      } else if (viewName === 'dict') {
+        renderDictionaryList();
+      } else if (viewName === 'admin') {
+        populateAdminCategories();
+        document.getElementById('admin-count-badge').textContent = deck.length;
+        switchAdminSub('form');
       }
     }
 
     // =========================================================================
-    // STUDY WORKSPACE LOGIC
+    // VIEW 1: STUDY WORKSPACE LOGIC
     // =========================================================================
-    function getFilteredDeck() {
-      return deck.filter(card => {
-        const matchCat = selectedCategory === 'ALL' || card.category === selectedCategory;
-        const matchStatus = selectedStatus === 'ALL' || card.status === selectedStatus;
-        return matchCat && matchStatus;
+    function getFilteredStudyBase() {
+      return deck.filter(c => {
+        const matchLevel = studyLevel === 'ALL' || c.level === studyLevel;
+        const matchCat = studyCategory === 'ALL' || c.category === studyCategory;
+        const matchStatus =
+          studyStatus === 'ALL' ||
+          (studyStatus === 'unlearned' && c.status !== 'learned') ||
+          (studyStatus === 'learned' && c.status === 'learned');
+        return matchLevel && matchCat && matchStatus;
       });
     }
 
+    function rebuildStudyOrder() {
+      const base = getFilteredStudyBase();
+      studyShuffledList = studyRandomOrder ? fisherYatesShuffle(base) : base;
+      if (studyIndex >= studyShuffledList.length) studyIndex = 0;
+    }
+
+    function toggleStudyRandomOrder() {
+      studyRandomOrder = !studyRandomOrder;
+      const label = document.getElementById('study-order-label');
+      const btn = document.getElementById('study-order-btn');
+      if (studyRandomOrder) {
+        label.textContent = 'Rastgele';
+        btn.classList.add('border-indigo-500', 'text-indigo-600', 'dark:text-indigo-300');
+      } else {
+        label.textContent = 'Sıralı';
+        btn.classList.remove('border-indigo-500', 'text-indigo-600', 'dark:text-indigo-300');
+      }
+      studyIndex = 0;
+      studyFlipped = false;
+      rebuildStudyOrder();
+      renderActiveCard('study');
+      showToast(studyRandomOrder ? 'Kartlar rastgele sıralandı' : 'Kartlar normal sıraya döndü');
+    }
+
     function renderStudyFilters() {
-      // Category Pills with dynamic counts
-      const catContainer = document.getElementById('category-pills');
-      const allCount = deck.length;
-
-      let catHtml = `
-        <button onclick="setCategoryFilter('ALL')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-          selectedCategory === 'ALL'
+      // Level Pills
+      const levels = [
+        { id: 'ALL', label: 'Tümü' },
+        { id: 'N5', label: 'JLPT N5' },
+        { id: 'N4', label: 'JLPT N4' }
+      ];
+      document.getElementById('study-level-pills').innerHTML = levels.map(l => `
+        <button onclick="setStudyLevel('${l.id}')" class="px-3 py-1 rounded-xl text-xs font-semibold transition ${
+          studyLevel === l.id
             ? 'bg-indigo-600 text-white shadow-sm'
-            : 'bg-white dark:bg-carddark border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
-        }">
-          Tümü (${allCount})
-        </button>
-      `;
+            : 'bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+        }">${l.label}</button>
+      `).join('');
 
+      // Category Pills
+      const catContainer = document.getElementById('study-category-pills');
+      let catHtml = `
+        <button onclick="setStudyCategory('ALL')" class="shrink-0 px-3 py-1 rounded-xl text-xs font-semibold transition ${
+          studyCategory === 'ALL'
+            ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+            : 'bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+        }">Tüm Kategoriler (${deck.length})</button>
+      `;
       categories.forEach(cat => {
         const count = deck.filter(c => c.category === cat).length;
-        const active = selectedCategory === cat;
         catHtml += `
-          <button onclick="setCategoryFilter('${escapeAttr(cat)}')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-            active
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'bg-white dark:bg-carddark border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
-          }">
-            ${escapeHtml(cat)} (${count})
-          </button>
+          <button onclick="setStudyCategory('${escapeAttr(cat)}')" class="shrink-0 px-3 py-1 rounded-xl text-xs font-semibold transition ${
+            studyCategory === cat
+              ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+              : 'bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+          }">${escapeHtml(cat)} (${count})</button>
         `;
       });
       catContainer.innerHTML = catHtml;
 
       // Status Pills
-      const statusDefs = [
+      const statuses = [
         { id: 'ALL', label: 'Tümü' },
-        { id: 'review', label: 'Tekrar Et' },
-        { id: 'mastered', label: 'Öğrenildi' }
+        { id: 'unlearned', label: 'Tekrar / Yeni' },
+        { id: 'learned', label: 'Öğrendim' }
       ];
-      const statusContainer = document.getElementById('status-pills');
-      statusContainer.innerHTML = statusDefs.map(s => {
-        const active = selectedStatus === s.id;
-        return `
-          <button onclick="setStatusFilter('${s.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
-            active
-              ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-              : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-surface'
-          }">
-            ${s.label}
-          </button>
-        `;
-      }).join('');
+      document.getElementById('study-status-pills').innerHTML = statuses.map(s => `
+        <button onclick="setStudyStatus('${s.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+          studyStatus === s.id
+            ? 'bg-indigo-600 text-white'
+            : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slatesurface'
+        }">${s.label}</button>
+      `).join('');
     }
 
-    function setCategoryFilter(cat) {
-      selectedCategory = cat;
-      currentIndex = 0;
-      isFlipped = false;
+    function setStudyLevel(lvl) {
+      studyLevel = lvl;
+      studyIndex = 0;
+      studyFlipped = false;
+      rebuildStudyOrder();
       renderStudyFilters();
-      updateStudyUI();
+      renderActiveCard('study');
     }
 
-    function setStatusFilter(status) {
-      selectedStatus = status;
-      currentIndex = 0;
-      isFlipped = false;
+    function setStudyCategory(cat) {
+      studyCategory = cat;
+      studyIndex = 0;
+      studyFlipped = false;
+      rebuildStudyOrder();
       renderStudyFilters();
-      updateStudyUI();
+      renderActiveCard('study');
     }
 
-    function resetFilters() {
-      selectedCategory = 'ALL';
-      selectedStatus = 'ALL';
-      currentIndex = 0;
-      isFlipped = false;
+    function setStudyStatus(st) {
+      studyStatus = st;
+      studyIndex = 0;
+      studyFlipped = false;
+      rebuildStudyOrder();
       renderStudyFilters();
-      updateStudyUI();
+      renderActiveCard('study');
     }
 
-    function updateStudyUI() {
-      const filtered = getFilteredDeck();
-      updateProgressStats(filtered);
+    function resetStudyFilters() {
+      studyLevel = 'ALL';
+      studyCategory = 'ALL';
+      studyStatus = 'ALL';
+      studyIndex = 0;
+      studyFlipped = false;
+      rebuildStudyOrder();
+      renderStudyFilters();
+      renderActiveCard('study');
+    }
 
-      const cardWrapper = document.getElementById('card-wrapper');
-      const controlsBar = document.getElementById('controls-bar');
-      const emptyState = document.getElementById('empty-state');
+    // =========================================================================
+    // VIEW 2: DEDICATED RANDOM FLOW ARENA LOGIC
+    // =========================================================================
+    function setRandomFilter(kind, value) {
+      if (kind === 'level') {
+        rndLevel = value;
+        ['ALL', 'N5', 'N4'].forEach(lvl => {
+          const btn = document.getElementById(`rnd-lvl-${lvl}`);
+          btn.className = lvl === value
+            ? 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white'
+            : 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slatesurface';
+        });
+      } else {
+        rndType = value;
+        ['ALL', 'kanji', 'verb'].forEach(tp => {
+          const btn = document.getElementById(`rnd-type-${tp}`);
+          btn.className = tp === value
+            ? 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+            : 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slatesurface';
+        });
+      }
+      drawNewRandomDeck(true);
+    }
 
-      if (filtered.length === 0) {
-        cardWrapper.classList.add('hidden');
-        controlsBar.classList.add('hidden');
-        emptyState.classList.remove('hidden');
-        return;
+    function drawNewRandomDeck(notify = true) {
+      const pool = deck.filter(c => {
+        const matchLvl = rndLevel === 'ALL' || c.level === rndLevel;
+        const matchType = rndType === 'ALL' || c.type === rndType;
+        return matchLvl && matchType;
+      });
+      rndDeck = fisherYatesShuffle(pool);
+      rndIndex = 0;
+      rndFlipped = false;
+      renderActiveCard('random');
+      if (notify) {
+        showToast(`Yeni karışık deste çekildi (${rndDeck.length} kart)`);
+      }
+    }
+
+    // =========================================================================
+    // SHARED CARD RENDERING, FLIPPING & NAVIGATION ENGINE
+    // =========================================================================
+    function renderActiveCard(mode) {
+      const isStudy = mode === 'study';
+      const list = isStudy ? studyShuffledList : rndDeck;
+      const idx = isStudy ? studyIndex : rndIndex;
+      const flipped = isStudy ? studyFlipped : rndFlipped;
+      const prefix = isStudy ? 'study' : 'rnd';
+
+      if (isStudy) {
+        // Update Progress Bar for active level/category scope
+        const scope = deck.filter(c =>
+          (studyLevel === 'ALL' || c.level === studyLevel) &&
+          (studyCategory === 'ALL' || c.category === studyCategory)
+        );
+        const total = scope.length;
+        const learned = scope.filter(c => c.status === 'learned').length;
+        const review = scope.filter(c => c.status === 'review').length;
+
+        document.getElementById('study-counter').textContent = `${list.length > 0 ? idx + 1 : 0} / ${list.length}`;
+        document.getElementById('study-prog-learned').style.width = `${total ? (learned / total) * 100 : 0}%`;
+        document.getElementById('study-prog-review').style.width = `${total ? (review / total) * 100 : 0}%`;
+
+        const emptyEl = document.getElementById('study-empty');
+        const wrapEl = document.getElementById('study-card-wrapper');
+        const ctrlEl = document.getElementById('study-controls');
+        if (list.length === 0) {
+          emptyEl.classList.remove('hidden');
+          wrapEl.classList.add('hidden');
+          ctrlEl.classList.add('hidden');
+          return;
+        }
+        emptyEl.classList.add('hidden');
+        wrapEl.classList.remove('hidden');
+        ctrlEl.classList.remove('hidden');
+      } else {
+        document.getElementById('rnd-counter').textContent = `${list.length > 0 ? idx + 1 : 0} / ${list.length}`;
+        document.getElementById('rnd-streak').textContent = rndStreak;
       }
 
-      cardWrapper.classList.remove('hidden');
-      controlsBar.classList.remove('hidden');
-      emptyState.classList.add('hidden');
+      if (list.length === 0) return;
+      const card = list[idx];
 
-      if (currentIndex >= filtered.length) currentIndex = 0;
-      if (currentIndex < 0) currentIndex = filtered.length - 1;
-
-      renderActiveCard(filtered[currentIndex]);
-    }
-
-    function updateProgressStats(filtered) {
-      const scopeCards = selectedCategory === 'ALL'
-        ? deck
-        : deck.filter(c => c.category === selectedCategory);
-
-      const total = scopeCards.length;
-      const masteredCount = scopeCards.filter(c => c.status === 'mastered').length;
-      const reviewCount = scopeCards.filter(c => c.status === 'review').length;
-
-      const currentDisplay = filtered.length > 0 ? currentIndex + 1 : 0;
-      document.getElementById('stats-counter').textContent = `${currentDisplay} / ${filtered.length}`;
-
-      const masteredPct = total > 0 ? (masteredCount / total) * 100 : 0;
-      const reviewPct = total > 0 ? (reviewCount / total) * 100 : 0;
-
-      document.getElementById('progress-mastered').style.width = `${masteredPct}%`;
-      document.getElementById('progress-review').style.width = `${reviewPct}%`;
-    }
-
-    function renderActiveCard(card) {
-      const flashcardEl = document.getElementById('flashcard');
-      flashcardEl.classList.toggle('rotate-y-180', isFlipped);
+      // Flip state
+      document.getElementById(`${prefix}-flashcard`).classList.toggle('rotate-y-180', flipped);
 
       // Front Top Badges
-      document.getElementById('front-category').textContent = card.category || 'Genel';
+      document.getElementById(`${prefix}-front-level`).textContent = card.level || 'N5';
+      document.getElementById(`${prefix}-front-cat`).textContent = card.category || 'Genel';
 
-      const verbGroupBadge = document.getElementById('front-verb-group');
-      if (card.type === 'verb' && card.verbGroup) {
-        verbGroupBadge.textContent = card.verbGroup;
-        verbGroupBadge.classList.remove('hidden');
+      const metaBadge = document.getElementById(`${prefix}-front-meta`);
+      if (card.type === 'verb') {
+        metaBadge.textContent = card.group || 'Fiil';
+        metaBadge.classList.remove('hidden');
+      } else if (card.strokes) {
+        metaBadge.textContent = `${card.strokes} vuruş`;
+        metaBadge.classList.remove('hidden');
       } else {
-        verbGroupBadge.classList.add('hidden');
+        metaBadge.classList.add('hidden');
       }
 
-      const statusBadge = document.getElementById('front-status');
-      if (card.status === 'mastered') {
-        statusBadge.textContent = 'Öğrendim';
-        statusBadge.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+      const statusEl = document.getElementById(`${prefix}-front-status`);
+      if (card.status === 'learned') {
+        statusEl.textContent = 'Öğrendim';
+        statusEl.className = 'px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
       } else if (card.status === 'review') {
-        statusBadge.textContent = 'Tekrar Et';
-        statusBadge.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400';
+        statusEl.textContent = 'Tekrar Et';
+        statusEl.className = 'px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400';
       } else {
-        statusBadge.textContent = 'Yeni';
-        statusBadge.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-surface text-slate-500 dark:text-slate-400';
+        statusEl.textContent = 'Yeni';
+        statusEl.className = 'px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-slatesurface text-slate-500 dark:text-slate-400';
       }
 
-      // Toggle Front & Back layouts based on Card Type
-      const frontKanjiView = document.getElementById('front-kanji-view');
-      const frontVerbView = document.getElementById('front-verb-view');
-      const backKanjiBody = document.getElementById('back-kanji-body');
-      const backVerbBody = document.getElementById('back-verb-body');
+      // Front Center Content
+      const readingEl = document.getElementById(`${prefix}-front-reading`);
+      const mainEl = document.getElementById(`${prefix}-front-main`);
+      const subhintEl = document.getElementById(`${prefix}-front-subhint`);
 
-      document.getElementById('back-meaning').textContent = card.meaning;
-      document.getElementById('back-example').textContent = card.example || 'Örnek cümle eklenmemiş.';
+      mainEl.textContent = card.front;
+      if (card.type === 'verb') {
+        readingEl.textContent = card.reading || '';
+        readingEl.classList.remove('hidden');
+        subhintEl.classList.remove('hidden');
+        mainEl.className = 'font-jp text-5xl sm:text-6xl font-bold text-slate-900 dark:text-white tracking-tight leading-tight';
+      } else {
+        readingEl.classList.add('hidden');
+        subhintEl.classList.add('hidden');
+        mainEl.className = card.front.length > 1
+          ? 'font-jp text-6xl sm:text-7xl font-bold text-slate-900 dark:text-white tracking-tight leading-none'
+          : 'font-jp text-8xl sm:text-9xl font-bold text-slate-900 dark:text-white tracking-tight leading-none';
+      }
+
+      // Back Content
+      document.getElementById(`${prefix}-back-meaning`).textContent = card.meaning;
+      document.getElementById(`${prefix}-back-term`).textContent = card.front;
+      document.getElementById(`${prefix}-back-example`).textContent = card.example || 'Örnek cümle eklenmemiş.';
+
+      const kanjiBody = document.getElementById(`${prefix}-back-kanji`);
+      const verbBody = document.getElementById(`${prefix}-back-verb`);
 
       if (card.type === 'verb') {
-        // Front Verb
-        frontKanjiView.classList.add('hidden');
-        frontVerbView.classList.remove('hidden');
-        frontVerbView.classList.add('flex');
-
-        document.getElementById('front-verb-dict').textContent = card.verbDict;
-        document.getElementById('front-verb-reading').textContent = card.verbReading || '';
-
-        // Back Verb
-        backKanjiBody.classList.add('hidden');
-        backVerbBody.classList.remove('hidden');
-        backVerbBody.classList.add('flex');
-
-        document.getElementById('back-term').textContent = card.verbDict;
-        const conj = card.conjugations || {};
-        document.getElementById('conj-masu').textContent = conj.masu || '—';
-        document.getElementById('conj-nai').textContent = conj.nai || '—';
-        document.getElementById('conj-ta').textContent = conj.ta || '—';
-        document.getElementById('conj-te').textContent = conj.te || '—';
-        document.getElementById('conj-potential').textContent = conj.potential || '—';
+        kanjiBody.classList.add('hidden');
+        verbBody.classList.remove('hidden');
+        verbBody.classList.add('flex');
+        const c = card.conjugations || {};
+        document.getElementById(`${prefix}-conj-masu`).textContent = c.masu || '—';
+        document.getElementById(`${prefix}-conj-nai`).textContent = c.nai || '—';
+        document.getElementById(`${prefix}-conj-ta`).textContent = c.ta || '—';
+        document.getElementById(`${prefix}-conj-nakatta`).textContent = c.nakatta || '—';
+        document.getElementById(`${prefix}-conj-te`).textContent = c.te || '—';
+        document.getElementById(`${prefix}-conj-potential`).textContent = c.potential || '—';
       } else {
-        // Front Kanji
-        frontVerbView.classList.add('hidden');
-        frontVerbView.classList.remove('flex');
-        frontKanjiView.classList.remove('hidden');
-
-        const charEl = document.getElementById('front-kanji-char');
-        charEl.textContent = card.kanji;
-        // Scale down slightly if user enters a multi-character compound word
-        if (card.kanji.length >= 4) {
-          charEl.className = 'font-jp text-5xl sm:text-6xl font-bold text-slate-900 dark:text-white tracking-tight leading-tight';
-        } else if (card.kanji.length >= 2) {
-          charEl.className = 'font-jp text-6xl sm:text-7xl font-bold text-slate-900 dark:text-white tracking-tight leading-none';
-        } else {
-          charEl.className = 'font-jp text-8xl sm:text-9xl font-bold text-slate-900 dark:text-white tracking-tight leading-none';
-        }
-
-        // Back Kanji
-        backVerbBody.classList.add('hidden');
-        backVerbBody.classList.remove('flex');
-        backKanjiBody.classList.remove('hidden');
-
-        document.getElementById('back-term').textContent = card.kanji;
-        document.getElementById('back-onyomi').textContent = card.onyomi || '—';
-        document.getElementById('back-kunyomi').textContent = card.kunyomi || '—';
+        verbBody.classList.add('hidden');
+        verbBody.classList.remove('flex');
+        kanjiBody.classList.remove('hidden');
+        document.getElementById(`${prefix}-back-onyomi`).textContent = card.onyomi || '—';
+        document.getElementById(`${prefix}-back-kunyomi`).textContent = card.kunyomi || '—';
       }
     }
 
-    function flipCard() {
-      const filtered = getFilteredDeck();
-      if (filtered.length === 0) return;
-      isFlipped = !isFlipped;
-      document.getElementById('flashcard').classList.toggle('rotate-y-180', isFlipped);
+    function flipCard(mode) {
+      if (mode === 'study') {
+        if (studyShuffledList.length === 0) return;
+        studyFlipped = !studyFlipped;
+        document.getElementById('study-flashcard').classList.toggle('rotate-y-180', studyFlipped);
+      } else {
+        if (rndDeck.length === 0) return;
+        rndFlipped = !rndFlipped;
+        document.getElementById('rnd-flashcard').classList.toggle('rotate-y-180', rndFlipped);
+      }
     }
 
-    function nextCard(animate = false) {
-      const filtered = getFilteredDeck();
-      if (filtered.length === 0) return;
-      isFlipped = false;
-      currentIndex = (currentIndex + 1) % filtered.length;
-      updateStudyUI();
-      if (animate) triggerCardSwipeAnim('left');
+    function navigateCard(mode, delta, animate = false) {
+      if (mode === 'study') {
+        if (studyShuffledList.length === 0) return;
+        studyFlipped = false;
+        studyIndex = (studyIndex + delta + studyShuffledList.length) % studyShuffledList.length;
+        renderActiveCard('study');
+        if (animate) triggerSwipeAnim('study-card-wrapper', delta > 0 ? 'left' : 'right');
+      } else {
+        if (rndDeck.length === 0) return;
+        rndFlipped = false;
+        rndIndex = (rndIndex + delta + rndDeck.length) % rndDeck.length;
+        if (rndIndex === 0 && delta > 0) {
+          // Reshuffle automatically when user completes full random deck
+          rndDeck = fisherYatesShuffle(rndDeck);
+          showToast('Tüm deste tamamlandı, kartlar yeniden karıştırıldı!');
+        }
+        renderActiveCard('random');
+        if (animate) triggerSwipeAnim('rnd-card-wrapper', delta > 0 ? 'left' : 'right');
+      }
     }
 
-    function prevCard(animate = false) {
-      const filtered = getFilteredDeck();
-      if (filtered.length === 0) return;
-      isFlipped = false;
-      currentIndex = (currentIndex - 1 + filtered.length) % filtered.length;
-      updateStudyUI();
-      if (animate) triggerCardSwipeAnim('right');
+    function markCardStatus(mode, newStatus) {
+      const list = mode === 'study' ? studyShuffledList : rndDeck;
+      const idx = mode === 'study' ? studyIndex : rndIndex;
+      if (list.length === 0) return;
+
+      const card = list[idx];
+      const masterIdx = deck.findIndex(c => c.id === card.id);
+      if (masterIdx !== -1) {
+        deck[masterIdx].status = newStatus;
+        card.status = newStatus;
+        saveStorageData();
+      }
+
+      if (mode === 'random') {
+        if (newStatus === 'learned') rndStreak += 1;
+        else rndStreak = 0;
+      }
+
+      const label = newStatus === 'learned' ? 'Öğrendim' : 'Tekrar listesine alındı';
+      showToast(`${card.front} — ${label}`);
+
+      if (mode === 'study') {
+        studyFlipped = false;
+        const prevLen = studyShuffledList.length;
+        rebuildStudyOrder();
+        if (studyShuffledList.length === prevLen && studyShuffledList.length > 0) {
+          studyIndex = (studyIndex + 1) % studyShuffledList.length;
+        }
+        renderStudyFilters();
+        renderActiveCard('study');
+      } else {
+        navigateCard('random', 1, true);
+      }
     }
 
-    function triggerCardSwipeAnim(dir) {
-      const wrapper = document.getElementById('card-wrapper');
+    function triggerSwipeAnim(wrapperId, dir) {
+      const el = document.getElementById(wrapperId);
       const cls = dir === 'left' ? 'animate-swipe-left' : 'animate-swipe-right';
-      wrapper.classList.remove('animate-swipe-left', 'animate-swipe-right');
-      void wrapper.offsetWidth; // trigger reflow
-      wrapper.classList.add(cls);
+      el.classList.remove('animate-swipe-left', 'animate-swipe-right');
+      void el.offsetWidth;
+      el.classList.add(cls);
     }
 
-    function markStatus(newStatus) {
-      const filtered = getFilteredDeck();
-      if (filtered.length === 0) return;
+    function setupSwipeHandlers() {
+      [
+        { id: 'study-flashcard', mode: 'study' },
+        { id: 'rnd-flashcard', mode: 'random' }
+      ].forEach(target => {
+        const el = document.getElementById(target.id);
+        el.addEventListener('touchstart', e => {
+          touchStartX = e.changedTouches[0].screenX;
+          touchStartY = e.changedTouches[0].screenY;
+        }, { passive: true });
 
-      const currentCard = filtered[currentIndex];
-      const idx = deck.findIndex(c => c.id === currentCard.id);
-      if (idx !== -1) {
-        deck[idx].status = newStatus;
-        saveData();
-      }
-
-      const termLabel = currentCard.type === 'verb' ? currentCard.verbDict : currentCard.kanji;
-      const statusText = newStatus === 'mastered' ? 'Öğrendim olarak işaretlendi' : 'Tekrar listesine eklendi';
-      showToast(`${termLabel} — ${statusText}`);
-
-      isFlipped = false;
-      const updatedFiltered = getFilteredDeck();
-      if (updatedFiltered.length === filtered.length) {
-        currentIndex = (currentIndex + 1) % updatedFiltered.length;
-      } else if (currentIndex >= updatedFiltered.length) {
-        currentIndex = 0;
-      }
-      renderStudyFilters();
-      updateStudyUI();
-    }
-
-    function shuffleDeck() {
-      for (let i = deck.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [deck[i], deck[j]] = [deck[j], deck[i]];
-      }
-      currentIndex = 0;
-      isFlipped = false;
-      saveData();
-      updateStudyUI();
-      showToast('Deste karıştırıldı');
-    }
-
-    // =========================================================================
-    // MOBILE TOUCH SWIPE & KEYBOARD SHORTCUTS
-    // =========================================================================
-    function setupTouchGestures() {
-      const cardEl = document.getElementById('flashcard');
-
-      cardEl.addEventListener('touchstart', (e) => {
-        touchStartX = e.changedTouches[0].screenX;
-        touchStartY = e.changedTouches[0].screenY;
-      }, { passive: true });
-
-      cardEl.addEventListener('touchend', (e) => {
-        const deltaX = e.changedTouches[0].screenX - touchStartX;
-        const deltaY = e.changedTouches[0].screenY - touchStartY;
-
-        // Horizontal swipe threshold (50px) and ensure it's more horizontal than vertical
-        if (Math.abs(deltaX) > 50 && Math.abs(deltaX) > Math.abs(deltaY) * 1.3) {
-          if (deltaX < 0) {
-            nextCard(true); // Swipe left -> Next card
-          } else {
-            prevCard(true); // Swipe right -> Previous card
+        el.addEventListener('touchend', e => {
+          const dx = e.changedTouches[0].screenX - touchStartX;
+          const dy = e.changedTouches[0].screenY - touchStartY;
+          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+            navigateCard(target.mode, dx < 0 ? 1 : -1, true);
           }
-        }
-      }, { passive: true });
+        }, { passive: true });
+      });
     }
 
     function setupKeyboardShortcuts() {
-      document.addEventListener('keydown', (e) => {
-        if (currentView !== 'study') return;
+      document.addEventListener('keydown', e => {
+        if (activeView !== 'study' && activeView !== 'random') return;
         const tag = document.activeElement.tagName.toLowerCase();
         if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
 
         if (e.code === 'Space') {
           e.preventDefault();
-          flipCard();
+          flipCard(activeView);
         } else if (e.key === 'ArrowRight') {
           e.preventDefault();
-          nextCard(true);
+          navigateCard(activeView, 1, true);
         } else if (e.key === 'ArrowLeft') {
           e.preventDefault();
-          prevCard(true);
+          navigateCard(activeView, -1, true);
         } else if (e.key === '1') {
-          markStatus('review');
+          markCardStatus(activeView, 'review');
         } else if (e.key === '2') {
-          markStatus('mastered');
+          markCardStatus(activeView, 'learned');
+        } else if (e.key.toLowerCase() === 'r') {
+          if (activeView === 'study') toggleStudyRandomOrder();
+          else drawNewRandomDeck(true);
         }
       });
     }
 
     // =========================================================================
-    // ADMIN VIEW: FORM, CATEGORIES & CRUD
+    // VIEW 3: LİSTE & ARAMA (JISHO-STYLE DICTIONARY LOOKUP)
     // =========================================================================
-    function setFormCardType(type) {
-      formCardType = type;
-      const kanjiBtn = document.getElementById('type-btn-kanji');
-      const verbBtn = document.getElementById('type-btn-verb');
-      const kanjiFields = document.getElementById('fields-kanji');
-      const verbFields = document.getElementById('fields-verb');
+    function renderDictionaryList() {
+      const q = document.getElementById('dict-search').value.toLowerCase().trim();
+      const lvl = document.getElementById('dict-level-filter').value;
+      const tp = document.getElementById('dict-type-filter').value;
+
+      const results = deck.filter(c => {
+        const matchLvl = lvl === 'ALL' || c.level === lvl;
+        const matchType = tp === 'ALL' || c.type === tp;
+        const searchable = [
+          c.front,
+          c.meaning,
+          c.onyomi || '',
+          c.kunyomi || '',
+          c.reading || '',
+          c.example || ''
+        ].join(' ').toLowerCase();
+        return matchLvl && matchType && searchable.includes(q);
+      });
+
+      document.getElementById('dict-result-count').textContent = `${results.length} kayıt bulundu`;
+
+      const container = document.getElementById('dict-list-container');
+      if (results.length === 0) {
+        container.innerHTML = `<div class="col-span-full py-12 text-center text-sm text-slate-400">Aramanızla eşleşen Kanji veya fiil bulunamadı.</div>`;
+        return;
+      }
+
+      container.innerHTML = results.map(c => {
+        const isVerb = c.type === 'verb';
+        const readingText = isVerb ? c.reading : `${c.onyomi} · ${c.kunyomi}`;
+        const statusDot = c.status === 'learned'
+          ? 'bg-emerald-500'
+          : (c.status === 'review' ? 'bg-amber-500' : 'bg-slate-400');
+
+        return `
+          <div onclick="openDictModal('${c.id}')" class="cursor-pointer bg-white dark:bg-slatecard hover:border-indigo-500 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 flex items-center justify-between gap-3 transition shadow-sm">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slatesurface flex items-center justify-center font-jp font-bold ${isVerb ? 'text-lg' : 'text-2xl'} text-slate-900 dark:text-white shrink-0">
+                ${escapeHtml(c.front)}
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">${escapeHtml(c.level || 'N5')}</span>
+                  <span class="text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(c.meaning)}</span>
+                </div>
+                <p class="font-jp text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(readingText)}</p>
+              </div>
+            </div>
+            <span class="w-2.5 h-2.5 rounded-full ${statusDot} shrink-0" title="Çalışma Durumu"></span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openDictModal(id) {
+      const c = deck.find(item => item.id === id);
+      if (!c) return;
+
+      const modal = document.getElementById('dict-modal');
+      const body = document.getElementById('dict-modal-body');
+
+      if (c.type === 'verb') {
+        const conj = c.conjugations || {};
+        body.innerHTML = `
+          <div class="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div>
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-600 text-white">${escapeHtml(c.level)} · ${escapeHtml(c.group || 'Fiil')}</span>
+              <h3 class="font-jp text-3xl font-bold mt-1.5">${escapeHtml(c.front)}</h3>
+              <p class="font-jp text-sm text-indigo-500">${escapeHtml(c.reading || '')}</p>
+            </div>
+            <button onclick="document.getElementById('dict-modal').classList.add('hidden')" class="p-2 rounded-xl bg-slate-100 dark:bg-slatesurface text-slate-500">✕</button>
+          </div>
+          <div>
+            <span class="text-[10px] font-bold uppercase text-slate-400">Türkçe Anlam</span>
+            <p class="text-lg font-bold">${escapeHtml(c.meaning)}</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-50 dark:bg-slatesurface p-2.5 rounded-xl"><span class="text-indigo-500 block text-[10px]">ます (Kibar)</span><strong class="font-jp">${escapeHtml(conj.masu || '—')}</strong></div>
+            <div class="bg-slate-50 dark:bg-slatesurface p-2.5 rounded-xl"><span class="text-rose-500 block text-[10px]">ない (Olumsuz)</span><strong class="font-jp">${escapeHtml(conj.nai || '—')}</strong></div>
+            <div class="bg-slate-50 dark:bg-slatesurface p-2.5 rounded-xl"><span class="text-amber-500 block text-[10px]">た (Geçmiş)</span><strong class="font-jp">${escapeHtml(conj.ta || '—')}</strong></div>
+            <div class="bg-slate-50 dark:bg-slatesurface p-2.5 rounded-xl"><span class="text-orange-500 block text-[10px]">なかった (Olumsuz Geçmiş)</span><strong class="font-jp">${escapeHtml(conj.nakatta || '—')}</strong></div>
+            <div class="bg-slate-50 dark:bg-slatesurface p-2.5 rounded-xl"><span class="text-emerald-500 block text-[10px]">て (Te-formu)</span><strong class="font-jp">${escapeHtml(conj.te || '—')}</strong></div>
+            <div class="bg-slate-50 dark:bg-slatesurface p-2.5 rounded-xl"><span class="text-purple-500 block text-[10px]">られる/える (Yeterlilik)</span><strong class="font-jp">${escapeHtml(conj.potential || '—')}</strong></div>
+          </div>
+          <div class="bg-indigo-50/70 dark:bg-indigo-950/40 p-3 rounded-2xl text-xs font-jp">
+            <span class="text-[10px] font-bold text-indigo-500 uppercase block mb-0.5">Örnek Cümle</span>
+            ${escapeHtml(c.example || '—')}
+          </div>
+        `;
+      } else {
+        body.innerHTML = `
+          <div class="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div class="flex items-center gap-3">
+              <div class="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slatesurface flex items-center justify-center font-jp text-4xl font-bold">${escapeHtml(c.front)}</div>
+              <div>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-600 text-white">${escapeHtml(c.level)} ${c.strokes ? '· ' + c.strokes + ' vuruş' : ''}</span>
+                <h3 class="text-xl font-bold mt-1">${escapeHtml(c.meaning)}</h3>
+              </div>
+            </div>
+            <button onclick="document.getElementById('dict-modal').classList.add('hidden')" class="p-2 rounded-xl bg-slate-100 dark:bg-slatesurface text-slate-500">✕</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-slate-50 dark:bg-slatesurface p-3 rounded-2xl">
+              <span class="text-[10px] font-semibold uppercase text-slate-400 block">On'yomi</span>
+              <p class="font-jp text-sm font-bold mt-0.5">${escapeHtml(c.onyomi || '—')}</p>
+            </div>
+            <div class="bg-slate-50 dark:bg-slatesurface p-3 rounded-2xl">
+              <span class="text-[10px] font-semibold uppercase text-slate-400 block">Kun'yomi</span>
+              <p class="font-jp text-sm font-bold mt-0.5">${escapeHtml(c.kunyomi || '—')}</p>
+            </div>
+          </div>
+          <div class="bg-indigo-50/70 dark:bg-indigo-950/40 p-3 rounded-2xl text-xs font-jp">
+            <span class="text-[10px] font-bold text-indigo-500 uppercase block mb-0.5">Örnek Kelime</span>
+            ${escapeHtml(c.example || '—')}
+          </div>
+        `;
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeDictModal(e) {
+      if (e.target.id === 'dict-modal') {
+        document.getElementById('dict-modal').classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // VIEW 4: ADMIN PANEL (ADD / EDIT / DELETE / MERGE BUILT-IN / JSON)
+    // =========================================================================
+    function switchAdminSub(sub) {
+      ['form', 'manage', 'json'].forEach(s => {
+        const panel = document.getElementById(`admin-panel-${s}`);
+        const btn = document.getElementById(`admin-sub-${s}`);
+        if (s === sub) {
+          panel.classList.remove('hidden');
+          btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white transition';
+        } else {
+          panel.classList.add('hidden');
+          btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 transition';
+        }
+      });
+
+      if (sub === 'manage') renderAdminManageList();
+      if (sub === 'json') document.getElementById('json-box').value = JSON.stringify(deck, null, 2);
+    }
+
+    function setEditorType(type) {
+      editorType = type;
+      const kBtn = document.getElementById('btn-type-kanji');
+      const vBtn = document.getElementById('btn-type-verb');
+      const kFields = document.getElementById('editor-kanji-fields');
+      const vFields = document.getElementById('editor-verb-fields');
 
       if (type === 'kanji') {
-        kanjiBtn.className = 'py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold border-2 border-indigo-600 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 transition';
-        verbBtn.className = 'py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface text-slate-600 dark:text-slate-300 transition';
-        kanjiFields.classList.remove('hidden');
-        verbFields.classList.add('hidden');
+        kBtn.className = 'py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold border-2 border-indigo-600 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 transition';
+        vBtn.className = 'py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slatesurface text-slate-600 dark:text-slate-300 transition';
+        kFields.classList.remove('hidden');
+        vFields.classList.add('hidden');
       } else {
-        verbBtn.className = 'py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold border-2 border-indigo-600 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 transition';
-        kanjiBtn.className = 'py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface text-slate-600 dark:text-slate-300 transition';
-        verbFields.classList.remove('hidden');
-        kanjiFields.classList.add('hidden');
-
-        // Default to Fiiller category if it exists and user isn't editing
-        if (!document.getElementById('edit-card-id').value && categories.includes('Fiiller & Çekimler')) {
-          document.getElementById('form-category').value = 'Fiiller & Çekimler';
-        }
+        vBtn.className = 'py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold border-2 border-indigo-600 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 transition';
+        kBtn.className = 'py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slatesurface text-slate-600 dark:text-slate-300 transition';
+        vFields.classList.remove('hidden');
+        kFields.classList.add('hidden');
       }
     }
 
-    function populateCategoryDropdowns() {
-      const formSelect = document.getElementById('form-category');
-      const filterSelect = document.getElementById('admin-cat-filter');
-
-      const currentFormVal = formSelect.value;
-      formSelect.innerHTML = categories.map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`).join('');
-      if (currentFormVal && categories.includes(currentFormVal)) {
-        formSelect.value = currentFormVal;
-      }
-
-      const currentFilterVal = filterSelect.value;
-      filterSelect.innerHTML = `<option value="ALL">Tüm Kategoriler</option>` +
-        categories.map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`).join('');
-      if (currentFilterVal) {
-        filterSelect.value = currentFilterVal;
-      }
+    function populateAdminCategories() {
+      const sel = document.getElementById('inp-category');
+      const prev = sel.value;
+      sel.innerHTML = categories.map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`).join('');
+      if (prev && categories.includes(prev)) sel.value = prev;
     }
 
-    function toggleNewCategoryInput() {
-      const box = document.getElementById('new-category-box');
+    function toggleNewCatBox() {
+      const box = document.getElementById('new-cat-box');
       box.classList.toggle('hidden');
-      if (!box.classList.contains('hidden')) {
-        document.getElementById('new-category-name').focus();
-      }
+      if (!box.classList.contains('hidden')) document.getElementById('inp-new-cat').focus();
     }
 
-    function confirmNewCategory() {
-      const input = document.getElementById('new-category-name');
-      const name = input.value.trim();
+    function addNewCategory() {
+      const inp = document.getElementById('inp-new-cat');
+      const name = inp.value.trim();
       if (!name) return;
-
       if (!categories.includes(name)) {
         categories.push(name);
-        saveData();
+        saveStorageData();
       }
-      populateCategoryDropdowns();
-      document.getElementById('form-category').value = name;
-      input.value = '';
-      document.getElementById('new-category-box').classList.add('hidden');
-      showToast(`"${name}" kategorisi oluşturuldu`);
+      populateAdminCategories();
+      document.getElementById('inp-category').value = name;
+      inp.value = '';
+      document.getElementById('new-cat-box').classList.add('hidden');
+      showToast(`"${name}" kategorisi eklendi`);
     }
 
-    function saveCardFromForm(event) {
-      event.preventDefault();
-      const editId = document.getElementById('edit-card-id').value;
-      const category = document.getElementById('form-category').value || categories[0];
-      const example = document.getElementById('f-example').value.trim();
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      const editId = document.getElementById('edit-id').value;
+      const level = document.getElementById('inp-level').value;
+      const category = document.getElementById('inp-category').value || categories[0];
+      const example = document.getElementById('inp-example').value.trim();
 
-      let cardPayload = null;
-
-      if (formCardType === 'kanji') {
-        const kanji = document.getElementById('f-kanji').value.trim();
-        const meaning = document.getElementById('f-kanji-meaning').value.trim();
-        if (!kanji || !meaning) {
+      let payload = null;
+      if (editorType === 'kanji') {
+        const front = document.getElementById('inp-k-front').value.trim();
+        const meaning = document.getElementById('inp-k-meaning').value.trim();
+        if (!front || !meaning) {
           showToast('Kanji ve Türkçe anlam alanları zorunludur.', 'error');
           return;
         }
-        cardPayload = {
-          type: 'kanji',
+        const strokesVal = parseInt(document.getElementById('inp-k-strokes').value, 10);
+        payload = {
+          level,
           category,
-          kanji,
+          type: 'kanji',
+          front,
           meaning,
-          onyomi: document.getElementById('f-onyomi').value.trim() || '—',
-          kunyomi: document.getElementById('f-kunyomi').value.trim() || '—',
+          strokes: isNaN(strokesVal) ? null : strokesVal,
+          onyomi: document.getElementById('inp-k-onyomi').value.trim() || '—',
+          kunyomi: document.getElementById('inp-k-kunyomi').value.trim() || '—',
           example
         };
       } else {
-        const verbDict = document.getElementById('f-verb-dict').value.trim();
-        const meaning = document.getElementById('f-verb-meaning').value.trim();
-        if (!verbDict || !meaning) {
-          showToast('Sözlük hali ve Türkçe anlam alanları zorunludur.', 'error');
+        const front = document.getElementById('inp-v-front').value.trim();
+        const meaning = document.getElementById('inp-v-meaning').value.trim();
+        if (!front || !meaning) {
+          showToast('Fiil ve Türkçe anlam alanları zorunludur.', 'error');
           return;
         }
-        cardPayload = {
-          type: 'verb',
+        payload = {
+          level,
           category,
-          verbDict,
-          verbReading: document.getElementById('f-verb-reading').value.trim(),
-          verbGroup: document.getElementById('f-verb-group').value,
+          type: 'verb',
+          front,
+          reading: document.getElementById('inp-v-reading').value.trim(),
+          group: document.getElementById('inp-v-group').value,
           meaning,
           conjugations: {
-            masu: document.getElementById('f-conj-masu').value.trim() || '—',
-            nai: document.getElementById('f-conj-nai').value.trim() || '—',
-            ta: document.getElementById('f-conj-ta').value.trim() || '—',
-            te: document.getElementById('f-conj-te').value.trim() || '—',
-            potential: document.getElementById('f-conj-potential').value.trim() || '—'
+            masu: document.getElementById('inp-c-masu').value.trim() || '—',
+            nai: document.getElementById('inp-c-nai').value.trim() || '—',
+            ta: document.getElementById('inp-c-ta').value.trim() || '—',
+            nakatta: document.getElementById('inp-c-nakatta').value.trim() || '—',
+            te: document.getElementById('inp-c-te').value.trim() || '—',
+            potential: document.getElementById('inp-c-potential').value.trim() || '—'
           },
           example
         };
@@ -1422,230 +1900,198 @@
 
       if (editId) {
         const idx = deck.findIndex(c => c.id === editId);
-        if (idx !== -1) {
-          deck[idx] = { ...deck[idx], ...cardPayload };
-          showToast('Kart güncellendi!');
-        }
+        if (idx !== -1) deck[idx] = { ...deck[idx], ...payload };
+        showToast('Kart güncellendi!');
       } else {
-        deck.unshift({
-          id: 'card_' + Date.now(),
-          status: 'new',
-          ...cardPayload
-        });
-        showToast('Yeni kart desteye eklendi!');
+        deck.unshift({ id: `custom_${Date.now()}`, status: 'new', ...payload });
+        showToast('Yeni kart eklendi!');
       }
 
-      saveData();
-      document.getElementById('admin-total-badge').textContent = deck.length;
-      resetCardForm();
+      saveStorageData();
+      document.getElementById('admin-count-badge').textContent = deck.length;
+      resetAdminForm();
     }
 
-    function resetCardForm() {
-      document.getElementById('card-editor-form').reset();
-      document.getElementById('edit-card-id').value = '';
-      document.getElementById('form-title').textContent = 'Yeni Kart Oluştur';
-      document.getElementById('save-card-btn').textContent = 'Kartı Kaydet';
-      document.getElementById('cancel-edit-btn').classList.add('hidden');
-      setFormCardType('kanji');
+    function resetAdminForm() {
+      document.getElementById('card-form').reset();
+      document.getElementById('edit-id').value = '';
+      document.getElementById('form-heading').textContent = 'Yeni Kart Ekle';
+      document.getElementById('form-submit-btn').textContent = 'Kartı Kaydet';
+      document.getElementById('form-cancel-btn').classList.add('hidden');
+      setEditorType('kanji');
     }
 
-    function editCard(id) {
-      const card = deck.find(c => c.id === id);
-      if (!card) return;
+    function editCardItem(id) {
+      const c = deck.find(item => item.id === id);
+      if (!c) return;
 
-      switchAdminTab('form');
-      populateCategoryDropdowns();
+      switchAdminSub('form');
+      populateAdminCategories();
 
-      document.getElementById('edit-card-id').value = card.id;
-      document.getElementById('form-title').textContent = 'Kartı Düzenle';
-      document.getElementById('save-card-btn').textContent = 'Değişiklikleri Kaydet';
-      document.getElementById('cancel-edit-btn').classList.remove('hidden');
+      document.getElementById('edit-id').value = c.id;
+      document.getElementById('form-heading').textContent = 'Kartı Düzenle';
+      document.getElementById('form-submit-btn').textContent = 'Değişiklikleri Kaydet';
+      document.getElementById('form-cancel-btn').classList.remove('hidden');
 
-      setFormCardType(card.type || 'kanji');
-      document.getElementById('form-category').value = card.category || categories[0];
-      document.getElementById('f-example').value = card.example || '';
+      setEditorType(c.type || 'kanji');
+      document.getElementById('inp-level').value = c.level || 'N5';
+      document.getElementById('inp-category').value = c.category || categories[0];
+      document.getElementById('inp-example').value = c.example || '';
 
-      if (card.type === 'verb') {
-        document.getElementById('f-verb-dict').value = card.verbDict || '';
-        document.getElementById('f-verb-reading').value = card.verbReading || '';
-        document.getElementById('f-verb-group').value = card.verbGroup || 'Ichidan (Ru-fiili)';
-        document.getElementById('f-verb-meaning').value = card.meaning || '';
-        const conj = card.conjugations || {};
-        document.getElementById('f-conj-masu').value = conj.masu === '—' ? '' : (conj.masu || '');
-        document.getElementById('f-conj-nai').value = conj.nai === '—' ? '' : (conj.nai || '');
-        document.getElementById('f-conj-ta').value = conj.ta === '—' ? '' : (conj.ta || '');
-        document.getElementById('f-conj-te').value = conj.te === '—' ? '' : (conj.te || '');
-        document.getElementById('f-conj-potential').value = conj.potential === '—' ? '' : (conj.potential || '');
+      if (c.type === 'verb') {
+        document.getElementById('inp-v-front').value = c.front || '';
+        document.getElementById('inp-v-reading').value = c.reading || '';
+        document.getElementById('inp-v-group').value = c.group || 'Ichidan (る-fiil)';
+        document.getElementById('inp-v-meaning').value = c.meaning || '';
+        const conj = c.conjugations || {};
+        document.getElementById('inp-c-masu').value = conj.masu === '—' ? '' : (conj.masu || '');
+        document.getElementById('inp-c-nai').value = conj.nai === '—' ? '' : (conj.nai || '');
+        document.getElementById('inp-c-ta').value = conj.ta === '—' ? '' : (conj.ta || '');
+        document.getElementById('inp-c-nakatta').value = conj.nakatta === '—' ? '' : (conj.nakatta || '');
+        document.getElementById('inp-c-te').value = conj.te === '—' ? '' : (conj.te || '');
+        document.getElementById('inp-c-potential').value = conj.potential === '—' ? '' : (conj.potential || '');
       } else {
-        document.getElementById('f-kanji').value = card.kanji || '';
-        document.getElementById('f-kanji-meaning').value = card.meaning || '';
-        document.getElementById('f-onyomi').value = card.onyomi === '—' ? '' : (card.onyomi || '');
-        document.getElementById('f-kunyomi').value = card.kunyomi === '—' ? '' : (card.kunyomi || '');
+        document.getElementById('inp-k-front').value = c.front || '';
+        document.getElementById('inp-k-meaning').value = c.meaning || '';
+        document.getElementById('inp-k-strokes').value = c.strokes || '';
+        document.getElementById('inp-k-onyomi').value = c.onyomi === '—' ? '' : (c.onyomi || '');
+        document.getElementById('inp-k-kunyomi').value = c.kunyomi === '—' ? '' : (c.kunyomi || '');
       }
     }
 
-    function deleteCard(id) {
+    function deleteCardItem(id) {
       deck = deck.filter(c => c.id !== id);
-      saveData();
-      document.getElementById('admin-total-badge').textContent = deck.length;
-      renderAdminList();
+      saveStorageData();
+      document.getElementById('admin-count-badge').textContent = deck.length;
+      renderAdminManageList();
       showToast('Kart silindi');
     }
 
-    function renderAdminList() {
-      const query = document.getElementById('admin-search').value.toLowerCase().trim();
-      const catFilter = document.getElementById('admin-cat-filter').value;
-      const container = document.getElementById('admin-cards-container');
+    function renderAdminManageList() {
+      const q = document.getElementById('admin-manage-search').value.toLowerCase().trim();
+      const filtered = deck.filter(c =>
+        (c.front + ' ' + c.meaning + ' ' + (c.category || '')).toLowerCase().includes(q)
+      );
 
-      const filtered = deck.filter(c => {
-        const matchCat = catFilter === 'ALL' || c.category === catFilter;
-        const term = c.type === 'verb' ? (c.verbDict + ' ' + (c.verbReading || '')) : (c.kanji + ' ' + (c.onyomi || '') + ' ' + (c.kunyomi || ''));
-        const haystack = (term + ' ' + c.meaning).toLowerCase();
-        return matchCat && haystack.includes(query);
-      });
-
-      if (filtered.length === 0) {
-        container.innerHTML = `<div class="col-span-full py-10 text-center text-sm text-slate-400">Eşleşen kart bulunamadı.</div>`;
-        return;
-      }
-
-      container.innerHTML = filtered.map(c => {
-        const isVerb = c.type === 'verb';
-        const titleTerm = isVerb ? c.verbDict : c.kanji;
-        const subReading = isVerb ? (c.verbReading || c.verbGroup) : `${c.onyomi || '—'} / ${c.kunyomi || '—'}`;
-        const badgeColor = isVerb
-          ? 'bg-purple-500/15 text-purple-600 dark:text-purple-300'
-          : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300';
-
-        return `
-          <div class="bg-white dark:bg-carddark border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between gap-3">
-            <div class="min-w-0">
-              <div class="flex items-center gap-2 mb-1">
-                <span class="font-jp text-xl font-bold text-slate-900 dark:text-white">${escapeHtml(titleTerm)}</span>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold ${badgeColor}">${escapeHtml(c.category)}</span>
-              </div>
-              <p class="text-sm font-semibold text-slate-700 dark:text-slate-200 truncate">${escapeHtml(c.meaning)}</p>
-              <p class="text-xs font-jp text-slate-400 truncate mt-0.5">${escapeHtml(subReading)}</p>
+      document.getElementById('admin-manage-list').innerHTML = filtered.slice(0, 100).map(c => `
+        <div class="bg-white dark:bg-slatecard border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 flex items-center justify-between gap-2.5">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="font-jp text-lg font-bold">${escapeHtml(c.front)}</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-500/15 text-indigo-500">${escapeHtml(c.category)}</span>
             </div>
-
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button onclick="editCard('${c.id}')" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-surface dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
-                Düzenle
-              </button>
-              <button onclick="deleteCard('${c.id}')" class="p-2 rounded-xl text-rose-500 hover:bg-rose-500/10 transition" title="Sil">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-              </button>
-            </div>
+            <p class="text-xs text-slate-600 dark:text-slate-300 truncate mt-0.5">${escapeHtml(c.meaning)}</p>
           </div>
-        `;
-      }).join('');
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="editCardItem('${c.id}')" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slatesurface">Düzenle</button>
+            <button onclick="deleteCardItem('${c.id}')" class="p-1.5 rounded-xl text-rose-500 hover:bg-rose-500/10" title="Sil">✕</button>
+          </div>
+        </div>
+      `).join('');
     }
 
-    // =========================================================================
-    // JSON EXPORT / IMPORT / SYNC
-    // =========================================================================
-    function copyJson() {
-      const textarea = document.getElementById('json-textarea');
-      textarea.select();
+    function mergeBuiltInDataset() {
+      const builtIn = buildStarterDataset();
+      const existingIds = new Set(deck.map(c => c.id));
+      const existingFronts = new Set(deck.map(c => `${c.type}:${c.front}`));
+
+      let addedCount = 0;
+      builtIn.forEach(item => {
+        const key = `${item.type}:${item.front}`;
+        if (!existingIds.has(item.id) && !existingFronts.has(key)) {
+          deck.push(item);
+          addedCount++;
+        }
+      });
+
+      DEFAULT_CATEGORIES.forEach(cat => {
+        if (!categories.includes(cat)) categories.unshift(cat);
+      });
+
+      saveStorageData();
+      document.getElementById('admin-count-badge').textContent = deck.length;
+      document.getElementById('json-box').value = JSON.stringify(deck, null, 2);
+      showToast(`${addedCount} yeni N5/N4 kartı destene birleştirildi!`);
+    }
+
+    function copyJsonToClipboard() {
+      const box = document.getElementById('json-box');
+      box.select();
       document.execCommand('copy');
       showToast('JSON panoya kopyalandı');
     }
 
-    function downloadJsonFile() {
-      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(deck, null, 2));
+    function downloadJsonBackup() {
+      const url = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(deck, null, 2));
       const a = document.createElement('a');
-      a.setAttribute('href', dataStr);
-      a.setAttribute('download', 'kanji-fiil-yedek.json');
+      a.href = url;
+      a.download = 'kanji-fiil-n5-n4-yedek.json';
       document.body.appendChild(a);
       a.click();
       a.remove();
-      showToast('Yedek dosyası indirildi');
     }
 
-    function importJson(replaceAll) {
-      const raw = document.getElementById('json-textarea').value.trim();
+    function importJsonData(overwrite) {
       try {
-        const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed)) {
-          throw new Error('JSON verisi bir dizi (array) olmalıdır.');
-        }
+        const parsed = JSON.parse(document.getElementById('json-box').value.trim());
+        if (!Array.isArray(parsed)) throw new Error('JSON verisi dizi formatında olmalıdır.');
 
-        const sanitized = parsed.map((item, i) => {
-          if (!item.meaning) throw new Error(`${i + 1}. kartta "meaning" alanı eksik.`);
-          const cat = item.category || 'Kanji (N5-N4)';
-          if (!categories.includes(cat)) categories.push(cat);
+        const normalized = parsed.map((item, i) => ({
+          id: item.id || `imp_${Date.now()}_${i}`,
+          level: item.level || 'N5',
+          category: item.category || (item.type === 'verb' ? 'N5 Fiiller' : 'N5 Kanji'),
+          type: item.type === 'verb' ? 'verb' : 'kanji',
+          front: String(item.front || item.kanji || item.verbDict || ''),
+          reading: String(item.reading || item.verbReading || ''),
+          onyomi: String(item.onyomi || '—'),
+          kunyomi: String(item.kunyomi || '—'),
+          meaning: String(item.meaning || ''),
+          strokes: item.strokes || null,
+          group: item.group || item.verbGroup || 'Godan (う-fiil)',
+          conjugations: item.conjugations || { masu: '—', nai: '—', ta: '—', nakatta: '—', te: '—', potential: '—' },
+          example: String(item.example || ''),
+          status: ['new', 'review', 'learned'].includes(item.status) ? item.status : 'new'
+        }));
 
-          if (item.type === 'verb' || item.verbDict) {
-            return {
-              id: item.id || ('imp_v_' + Date.now() + '_' + i),
-              type: 'verb',
-              category: cat,
-              verbDict: String(item.verbDict || item.kanji || ''),
-              verbReading: String(item.verbReading || ''),
-              verbGroup: String(item.verbGroup || 'Godan (U-fiili)'),
-              meaning: String(item.meaning),
-              conjugations: item.conjugations || { masu: '—', nai: '—', ta: '—', te: '—', potential: '—' },
-              example: String(item.example || ''),
-              status: ['new', 'review', 'mastered'].includes(item.status) ? item.status : 'new'
-            };
-          } else {
-            return {
-              id: item.id || ('imp_k_' + Date.now() + '_' + i),
-              type: 'kanji',
-              category: cat,
-              kanji: String(item.kanji || ''),
-              meaning: String(item.meaning),
-              onyomi: String(item.onyomi || '—'),
-              kunyomi: String(item.kunyomi || '—'),
-              example: String(item.example || (Array.isArray(item.examples) ? item.examples.join(' / ') : '')),
-              status: ['new', 'review', 'mastered'].includes(item.status) ? item.status : 'new'
-            };
-          }
+        deck = overwrite ? normalized : [...normalized, ...deck];
+        deck.forEach(c => {
+          if (c.category && !categories.includes(c.category)) categories.push(c.category);
         });
 
-        if (replaceAll) {
-          deck = sanitized;
-        } else {
-          deck = [...sanitized, ...deck];
-        }
-
-        saveData();
-        document.getElementById('admin-total-badge').textContent = deck.length;
-        showToast(`${sanitized.length} kart başarıyla içe aktarıldı!`);
+        saveStorageData();
+        document.getElementById('admin-count-badge').textContent = deck.length;
+        showToast(`${normalized.length} kart başarıyla aktarıldı!`);
       } catch (err) {
-        showToast('Hata: ' + err.message, 'error');
+        showToast('JSON Hatası: ' + err.message, 'error');
       }
     }
 
-    function resetAllProgress() {
+    function resetProgressOnly() {
       deck = deck.map(c => ({ ...c, status: 'new' }));
-      saveData();
-      document.getElementById('json-textarea').value = JSON.stringify(deck, null, 2);
-      showToast('Tüm kartların çalışma durumu sıfırlandı');
+      saveStorageData();
+      document.getElementById('json-box').value = JSON.stringify(deck, null, 2);
+      showToast('Tüm ilerleme durumları sıfırlandı');
     }
 
     // =========================================================================
-    // HELPERS
+    // UTILITIES
     // =========================================================================
     function showToast(msg, type = 'info') {
       const container = document.getElementById('toast-container');
       const el = document.createElement('div');
-      const style = type === 'error'
+      const cls = type === 'error'
         ? 'bg-rose-600 text-white'
-        : 'bg-slate-900 dark:bg-surface text-white border border-slate-700';
+        : 'bg-slate-900 dark:bg-slatesurface text-white border border-slate-700';
 
-      el.className = `${style} px-4 py-2.5 rounded-2xl text-xs font-semibold shadow-xl transition-all duration-300 transform -translate-y-2 opacity-0 text-center sm:text-left`;
+      el.className = `${cls} px-4 py-2.5 rounded-2xl text-xs font-semibold shadow-xl transition-all duration-300 transform -translate-y-2 opacity-0 text-center sm:text-left`;
       el.textContent = msg;
       container.appendChild(el);
 
-      requestAnimationFrame(() => {
-        el.classList.remove('-translate-y-2', 'opacity-0');
-      });
-
+      requestAnimationFrame(() => el.classList.remove('-translate-y-2', 'opacity-0'));
       setTimeout(() => {
         el.classList.add('opacity-0', '-translate-y-2');
-        setTimeout(() => el.remove(), 300);
-      }, 2400);
+        setTimeout(() => el.remove(), 280);
+      }, 2200);
     }
 
     function escapeHtml(str) {
